@@ -1,8 +1,8 @@
 // «Красный фонарь» v8 — логика мира (без графики). Как «Промысел»: всё на своих местах, покупки на площадках.
 // Глубина: районы (5), многоуровневый гардероб и персонал, уровни номеров и помощников, девушки растут, задания дня.
 // Считает только хозяин; гости получают снимок (snapshot → unpack) и сами двигают только себя.
-import { STATIONS, GUESTS, DISTRICTS, HELPERS, RUNNER_OF, WARD, CREW, ROOM_LV, HELPER_LV, GIRL_XP, girlsOf, sceneId, DAILY } from "./data4.js?v=10";
-import { cityInit, addHouse, cityStep, cityOp, cityPack, cityInc, cityOffline } from "./city.js?v=10";
+import { STATIONS, GUESTS, DISTRICTS, HELPERS, RUNNER_OF, WARD, CREW, ROOM_LV, HELPER_LV, GIRL_XP, girlsOf, sceneId, DAILY } from "./data4.js?v=11";
+import { cityInit, addHouse, cityStep, cityOp, cityPack, cityInc, cityOffline } from "./city.js?v=11";
 
 export const CUST = [1, 1.6, 2.1, 2.6];        // поток гостей от числа игроков
 export const COSTM = [1, 1.2, 1.35, 1.5];       // цены от числа игроков
@@ -218,15 +218,18 @@ function walkerType(G) { let type = ["sailor", "student", "rich"][Math.floor(G.R
 function stepStreet(G, dt) {
   const L = layout(G.d), edge = L.half + 6;
   if (!G.walk) G.walk = [];
+  if (!(G.walkT > -1)) G.walkT = 0; if (!(G.crowdT > -1)) G.crowdT = 30;   // старые сохранения: таймеров не было
   G.walkT -= dt; G.crowdT -= dt;
   const add = (type, x, dir) => G.walk.push({ id: G.nid++, type, x, z: STREET.z + (G.R() - 0.5) * 0.9, dir, sp: 1.5 + G.R() * 0.6, lure: 0 });
-  if (G.walkT <= 0 && G.walk.length < 14) { G.walkT = (1.1 + G.R() * 1.1) / Math.sqrt(CUST[nP(G) - 1]); const dir = G.R() < 0.5 ? 1 : -1; add(walkerType(G), -dir * edge, dir); }
+  if (G.walkT <= 0 && G.walk.length < 14) { G.walkT = (0.7 + G.R() * 0.8) / Math.sqrt(CUST[nP(G) - 1]); const dir = G.R() < 0.5 ? 1 : -1; add(walkerType(G), -dir * edge, dir); }
   if (G.crowdT <= 0) { G.crowdT = 45 + G.R() * 40; const dir = G.R() < 0.5 ? 1 : -1, t = G.R() < 0.5 ? "sailor" : "student"; for (let i = 0; i < 5; i++) add(t, -dir * (edge + i * 0.9), dir); ev(G, "crowd", { t }); }
   const queueN = G.C.filter((c) => c.st === "wait" || c.st === "arrive" || c.st === "door").length, full = queueN >= 10;
-  const ps = Object.values(G.P).filter((p) => p.z > 10.2), R = lureOf(G);
+  const ps = Object.values(G.P).filter((p) => p.z > 10.2);
+  for (const p of ps) p.shoutT = Math.max(0, (p.shoutT || 0) - dt);
   for (const w of G.walk) {
-    const near = !full && ps.some((p) => hyp(p.x - w.x, p.z - w.z) < R);
-    if (near) w.lure += dt * (1.6 + 0.4 * (G.ward.voice || 0)); else { w.lure = Math.max(0, w.lure - dt * 0.8); w.x += w.dir * w.sp * dt; }
+    // крик «Эй, загляни!» (кнопка) — на секунду дальше и втрое быстрее
+    const by = !full && ps.find((p) => hyp(p.x - w.x, p.z - w.z) < lureOf(G) + (p.shoutT > 0 ? 2 : 0));
+    if (by) w.lure += dt * (0.9 + 0.3 * (G.ward.voice || 0)) * (by.shoutT > 0 ? 3 : 1); else { w.lure = Math.max(0, w.lure - dt * 0.8); w.x += w.dir * w.sp * dt; }
     if (w.lure >= 1) { w.gone = true; G.C.push({ id: w.id, type: w.type, wr: -1, x: w.x, z: w.z, st: "door", tx: DOOR.x, tz: DOOR.z + 1, pat: 45, leader: null, room: null, mood: 0, yaw: 0, mv: 0, lured: 1 }); daily(G, "lure"); ev(G, "lured", { x: w.x, z: w.z }); }
     if (Math.abs(w.x) > edge + 5) w.gone = true;
   }
@@ -268,6 +271,8 @@ function stepRoom(G, r, dt) {
   if (c) { c.st = "leave"; c.mood = 2; c.x = layout(G.d).roomX[r.i] + 0.5; c.z = FRONT_Z; }
   ev(G, "pay", { i: r.i, v: pay, big: !!gt.req || (c && c.type === "special") });
 }
+// крик на улице: от игрока (кнопка «📣 Эй, загляни!»)
+export function shout(G, pid) { const p = G.P[pid]; if (!p || p.z <= 10.2 || (p.shoutCd || 0) > G.t) return false; p.shoutT = 1.1; p.shoutCd = G.t + 0.9; ev(G, "shout", { pid, x: p.x, z: p.z }); return true; }
 export function fits(r, c) { if (c.type === "special") return c.wr === r.i; return [...GUESTS[c.type].req].every((it) => r.has.includes(it)); }
 function needText(G, r, c) {
   if (c.type === "special") return `⭐ Особый гость ждёт ${girlsOf(G.d)[c.wr].n} — веди в её номер`;

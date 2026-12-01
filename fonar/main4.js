@@ -1,10 +1,10 @@
 // «Красный фонарь» v3 — оболочка: игра, ввод, интерфейс, звук, кооп до 4 человек.
 // Подключение как в «Промысле»: хозяин держит комнату сразу на всех серверах встреч с одним кодом,
 // гость стучится во все разом — встречаются там, где доступно обоим.
-import { ART4, ITEM_IC } from "./data4.js?v=10";
-import * as S from "./sim4.js?v=10";
-import * as CI from "./city.js?v=10";
-import { createView, PCOL } from "./view4.js?v=10";
+import { ART4, ITEM_IC } from "./data4.js?v=11";
+import * as S from "./sim4.js?v=11";
+import * as CI from "./city.js?v=11";
+import { createView, PCOL } from "./view4.js?v=11";
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -78,7 +78,7 @@ function hostRooms() {
       r.on("roster", (pl) => { r._pl = pl.filter((p) => p.id !== r.me.id); syncPlayers(); });
       r.on("left", () => syncPlayers());
       r.on("in", (d, from) => { inputs[from] = d; });
-      r.on("op", (d, from) => { if (G && Array.isArray(d) && d[0] === "city") S.cityOp(G, from, d, S.ev); });
+      r.on("op", (d, from) => { if (!G || !Array.isArray(d)) return; if (d[0] === "city") S.cityOp(G, from, d, S.ev); if (d[0] === "shout") S.shout(G, from); });
     }).catch(() => { if (--left <= 0 && !okN) { roomId = null; mode = "solo"; res(null); } });
   });
 }
@@ -137,7 +137,7 @@ $("#menuBtn").onclick = () => modal(`<h2>Меню</h2>
   <button class="ghost" id="m-al">♥ Девушки и сцены</button><button class="ghost" id="m-dl">📋 Задания дня</button><button class="ghost" id="m-ds">🗺 Районы</button>${V && V.done && mode !== "guest" ? `<button class="gold" id="m-mv">🚚 Переезд в новый район</button>` : ""}
   <button class="ghost" id="m-how">❓ Как играть</button><button class="ghost" id="m-name">✏️ Имя: ${myName}</button>
   ${mode !== "guest" ? `<button class="ghost" id="m-cash">+💵 (тест)</button><button class="ghost" id="m-city">🏙 Открыть город (тест)</button><button class="ghost" id="m-reset" style="color:#ff8a7a">🗑 Начать заново</button>` : ""}
-  <div class="muted" style="text-align:center;margin-top:8px;font-size:11.5px"><a href="v1/" style="color:#c9a8b8">прототип 1</a> · версия 10</div><button class="ghost" data-close>Закрыть</button>`, (b) => {
+  <div class="muted" style="text-align:center;margin-top:8px;font-size:11.5px"><a href="v1/" style="color:#c9a8b8">прототип 1</a> · версия 11</div><button class="ghost" data-close>Закрыть</button>`, (b) => {
   const i = b.querySelector("#m-inv"); if (i) i.onclick = () => { closeModal(); invite(); };
   b.querySelector("#m-how").onclick = intro; b.querySelector("#m-al").onclick = album; b.querySelector("#m-dl").onclick = dailyBox; b.querySelector("#m-ds").onclick = districts; const mv = b.querySelector("#m-mv"); if (mv) mv.onclick = showDone;
   b.querySelector("#m-name").onclick = () => { const n = prompt("Имя в игре", myName); if (n && n.trim()) { myName = n.trim().slice(0, 14); localStorage.setItem("fonar_name", myName); if (G && G.P[me]) G.P[me].name = myName; } closeModal(); };
@@ -238,7 +238,7 @@ function guideFor(V, P) {
   if (waitReq) { const miss = [...S.GUESTS[waitReq.type].req].find((it) => !open.some((r) => r.has.includes(it))); const z = miss && zoneOf(miss); if (z) return { ...z, tip: `В очереди ${S.GUESTS[waitReq.type].ic} ${S.GUESTS[waitReq.type].n} — отнеси в номер ${ITEM_IC[miss]}` }; }
   const qn = V.C.filter((c) => c.st === "wait").length;
   if (free.length && qn) return { x: S.QUEUE.zx, z: S.QUEUE.z, tip: "Встань к гостям у входа — они пойдут за тобой" };
-  if (P.z > 10.2) return { tip: "Стой рядом с прохожими — они заходят. Толпа моряков — шанс на пятерых сразу" };
+  if (P.z > 10.2) return { tip: V.C.filter((c) => c.st === "wait" || c.st === "arrive" || c.st === "door").length >= 10 ? "Очередь полна — иди обслужи гостей" : "Стой у прохожих и жми «📣 Эй, загляни!» — заходят втрое быстрее" };
   if (qn < 3) return { x: S.STREET.zone.x, z: S.STREET.zone.z, tip: "Гостей мало — выйди на улицу и зазывай прохожих 📣" };
   if (cash.length) return { ...rz(nearest(cash)), tip: "Забери деньги у номера 💵" };
   const p0 = pads.find((o) => o.p.kind === "step"); if (p0) return { x: p0.p.x, z: p0.p.z, tip: `Копим на «${p0.p.n}»: ещё 💵 ${view.fmt(Math.max(0, Math.ceil(p0.left - V.money)))}` };
@@ -307,6 +307,7 @@ function districts() {
   modal(`<h2>Районы</h2>${S.DISTRICTS.map((D, i) => `<div class="al ${i > V.d ? "lock" : ""}"><b>${i < V.d ? "✅" : i === V.d ? "📍" : "🔒"} ${D.n}</b><span>${i === V.d ? "вы здесь" : i < V.d ? "пройден" : "новое: " + D.news}</span></div>`).join("")}<p class="muted" style="text-align:center">Гардероб и персонал переходят с вами — в новом районе у них открываются новые уровни.</p><button class="gold" data-close>Закрыть</button>`, null, "dist");
 }
 $("#dailyBtn").onclick = dailyBox;
+$("#shout").onclick = () => { if (mode === "guest") guestRoom && guestRoom.send("op", ["shout"]); else S.shout(G, me); haptic("medium"); sfx("ok", 0.5); const b = $("#shout"); b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit"); };
 
 /* ---------- кадр ---------- */
 let last = performance.now(), netT = 0, saveT = 0, hudT = 0, gd = null;
@@ -349,6 +350,7 @@ function hud(P) {
   const cap = S.capOf(V); $("#cap").textContent = P.stack.length || P.leadN ? `${P.stack.length ? "🎒 " + P.stack.length + "/" + cap : ""}${P.leadN ? " 👥 " + P.leadN + "/" + S.leadOf(V) : ""}` : "";
   tip(gd ? gd.tip : "");
   const Ly = S.layout(V.d); const pr = V.rooms.find((r) => r.open && r.st === "busy" && Math.hypot(P.x - Ly.roomX[r.i] - S.ZONE_DX, P.z - S.FRONT_Z) < 1.4);
+  $("#shout").style.display = P.z > 10.2 ? "block" : "none";
   peekRoom = pr ? pr.i : null; $("#peek").style.display = pr ? "block" : "none";
 }
 addEventListener("resize", () => view && view.resize());

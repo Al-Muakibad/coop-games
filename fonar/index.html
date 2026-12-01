@@ -83,6 +83,8 @@
   #city .oc { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; background: #fff; border: 2px solid transparent; border-radius: 13px; padding: 9px 10px; margin-bottom: 6px; color: #2a1018; }
   #city .oc.ok { border-color: #2a8a3a; background: #eaffe4; } #city .oc:disabled { opacity: .6; } #city .oc .tx { flex: 1; } #city .oc b { display: block; font-size: 14px; } #city .oc span { font-size: 12px; color: #6a5060; font-weight: 700; } #city .oc .pr { font: 900 14px Rubik; white-space: nowrap; }
   #city .cev { background: #2a1018; color: #fff; border-radius: 16px; padding: 12px; margin: 6px 0 10px; box-shadow: 0 0 0 3px #ffd34d; } #city .cev small { color: #d9a93a; font-weight: 900; font-size: 11px; } #city .cev b { display: block; font: 900 19px "Playfair Display", serif; margin: 2px 0; } #city .cev p { margin: 4px 0 8px; font-size: 14px; color: #f0d8e0; }
+  #shout { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(150px + var(--sab)); white-space: nowrap; z-index: 6; display: none; padding: 16px 26px; border-radius: 22px; font: 900 19px Rubik; color: #2a1406; background: linear-gradient(180deg, #ffe07a, #f0a81a); box-shadow: 0 5px 0 #a06a10; }
+  #shout.hit { animation: shoutHit .25s; } @keyframes shoutHit { 50% { transform: translateX(-50%) scale(.9); } }
 </style>
 </head>
 <body>
@@ -95,6 +97,7 @@
 <div class="hud" id="toast"></div>
 <div class="hud" id="tip"></div>
 <button id="peek">👁</button>
+<button id="shout">📣 Эй, загляни!</button>
 <div id="modal"><div id="mbox"></div></div>
 <div id="over"></div>
 <div id="city"></div>
@@ -103,7 +106,7 @@
   <div class="sub">Держи заведение в портовом городе 1920-х. Можно одному или с друзьями — до 4 человек.</div>
   <button class="gold" id="play">Играть</button>
   <div class="code"><input id="codeIn" maxlength="6" placeholder="код друга"><button id="join">Войти</button></div>
-  <div class="age">18+ · все персонажи совершеннолетние · откровенных сцен нет — на их месте заглушки с ID · версия 10</div>
+  <div class="age">18+ · все персонажи совершеннолетние · откровенных сцен нет — на их месте заглушки с ID · версия 11</div>
 </div>
 <script>
 (function () { // в браузере Telegram окно сворачивается свайпом, когда страница в самом верху — держим её чуть прокрученной
@@ -115,7 +118,7 @@
   setTimeout(keep, 0); setInterval(keep, 500);
 })();
 </script>
-<script src="../shared/net.js?v=10"></script>
-<script type="module" src="main4.js?v=10"></script>
+<script src="../shared/net.js?v=11"></script>
+<script type="module" src="main4.js?v=11"></script>
 </body>
 </html>

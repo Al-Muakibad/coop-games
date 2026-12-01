@@ -1,8 +1,8 @@
 // «Красный фонарь» v8 — картинка. Чистый стиль как в «Промысле». Зал строится по раскладке района (sim4.layout),
 // при переезде в новый район пересобирается. Цены — табличками над кругами, их ничто не закрывает.
-import { THREE, renderer, resize, mat, person, animPerson, label, coinMesh, bottle, canvasTex, cobbleTex, clamp, lerp, angLerp, rnd, setClean } from "./c3d.js?v=10";
-import { STATIONS, GUESTS, HELPERS, girlsOf, GIRL_XP } from "./data4.js?v=10";
-import { layout, padsOf, FRONT_Z, ZONE_R, ZONE_DX, QUEUE, DOOR, PAD_R, girlLv, STREET, lureOf } from "./sim4.js?v=10";
+import { THREE, renderer, resize, mat, person, animPerson, label, coinMesh, bottle, canvasTex, cobbleTex, clamp, lerp, angLerp, rnd, setClean } from "./c3d.js?v=11";
+import { STATIONS, GUESTS, HELPERS, girlsOf, GIRL_XP } from "./data4.js?v=11";
+import { layout, padsOf, FRONT_Z, ZONE_R, ZONE_DX, QUEUE, DOOR, PAD_R, girlLv, STREET, lureOf } from "./sim4.js?v=11";
 
 setClean(true);
 export const PCOL = ["#e8344c", "#3aa0e8", "#4ec26a", "#f2b01e"];
@@ -324,6 +324,7 @@ export function createView() {
       if (e.k === "pay") { floatText("+" + fmt(e.v), rx(e.i), 2.6, FRONT_Z - 0.5, e.big ? "#ffd34d" : "#7ed957", e.big); if (e.big) burst(rx(e.i), FRONT_Z, ["#ffd34d", "#fff"], 20, 1.5); }
       if (e.k === "cash") { const who = e.to2, from = { x: rx(e.i) + 0.85, z: FRONT_Z }; for (let i = 0; i < 4; i++) fly("c", from, () => { const o = PM[who] || HM[who]; return o ? { x: o.x, z: o.z } : from; }, i * 0.06); }
       if (e.k === "clean") { burst(rx(e.i), FRONT_Z - 0.5, ["#ffffff", "#bfe8ff"], 14, 0.9); floatText("✨", rx(e.i), 2.2, FRONT_Z - 0.5, "#fff"); }
+      if (e.k === "shout") { const o = PM[e.pid]; const x = o ? o.x : e.x, z = o ? o.z : e.z; const ph = ["Эй, загляни!", "Девушки ждут!", "Сюда, красавчик!", "Лучший дом в порту!", "Не проходи мимо!"]; floatText(ph[Math.floor(Math.random() * ph.length)], x, 2.9, z, "#ffd34d"); const rg = flat(new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), BASIC({ color: "#ffd34d", opacity: 0.9 }))); rg.position.set(x, 0.05, z); scene.add(rg); fx.push({ m: rg, ring: true, t: 0.6, T: 0.6, R: lureOf(V) + 2 }); if (o) o.squash = 1; }
       if (e.k === "lured") { burst(e.x, e.z, ["#ffd34d", "#ff8fc7", "#fff"], 14, 1.6); floatText("🙋", e.x, 2.6, e.z, "#ffd34d"); }
       if (e.k === "put") burst(rx(e.i) + 0.9, -0.9, ["#ffd34d", "#fff"], 10, 0.8);
       if (e.k === "buy") burst(e.x, e.z, ["#ff6a8a", "#ffd34d", "#fff", "#7ed957"], 30, 0.6);
@@ -340,6 +341,7 @@ export function createView() {
     }
     for (let i = fx.length - 1; i >= 0; i--) {
       const f = fx[i]; f.t -= dt;
+      if (f.ring) { const q = 1 - f.t / f.T; f.m.scale.setScalar(0.5 + q * f.R); f.m.material.opacity = 0.9 * (1 - q); if (f.t <= 0) { scene.remove(f.m); fx.splice(i, 1); } continue; }
       if (f.fly) { if (f.t > f.T) continue; f.m.visible = true; const q = clamp(1 - f.t / f.T, 0, 1), to = f.fly(); f.m.position.set(lerp(f.sx, to.x, q), 1 + Math.sin(q * Math.PI) * 1.6, lerp(f.sz, to.z, q)); f.m.rotation.y += dt * 10; }
       else {
         if (!f.txt) { f.vy -= 12 * dt; f.m.rotation.x += (f.spin || 0) * dt; }
