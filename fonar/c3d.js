@@ -19,7 +19,10 @@ export function resize(cam) {
 
 const matCache = new Map();
 const TOON = (() => { const d = new Uint8Array([90, 90, 90, 255, 170, 170, 170, 255, 255, 255, 255, 255]); const t = new THREE.DataTexture(d, 3, 1); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+// чистый стиль (v3, как «Промысел»): обычный свет без мультяшных ступенек и без обводки
+let CLEAN = false; export function setClean(v) { CLEAN = !!v; }
 export function mat(col, o = {}) {
+  if (CLEAN && !o.std && !o.lam && !o.toon) o = { ...o, std: true, r: o.r ?? 0.78 };
   const key = col + JSON.stringify(o);
   if (matCache.has(key)) return matCache.get(key);
   const m = o.std ? new THREE.MeshStandardMaterial({ color: col, roughness: o.r ?? 0.6, metalness: o.m ?? 0, emissive: o.e || 0, emissiveIntensity: o.ei ?? 1, flatShading: !!o.flat })
@@ -216,7 +219,7 @@ export function person(kind, o = {}) {
     else if (o.hatType !== "none") { const b = new THREE.Mesh(G.capBrim, mat(o.hat || "#333")); b.position.set(0, 0.14, 0.06); b.scale.set(0.95, 1, 1.15); head.add(b); const t = new THREE.Mesh(G.capTop, mat(o.hat || "#333")); t.position.y = 0.2; head.add(t); }
     if (o.scarf) { const s = new THREE.Mesh(G.scarf, mat(o.scarf)); s.rotation.x = Math.PI / 2; s.position.y = shY + 0.05; body.add(s); }
   }
-  outline(root);
+  if (!CLEAN) outline(root);
   return parts;
 }
 

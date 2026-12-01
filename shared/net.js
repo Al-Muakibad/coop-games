@@ -208,7 +208,7 @@
   async function openParty(game, roomId, opts) {
     opts = opts || {};
     const client = await anyBroker("kgp_");
-    const isHost = !roomId, id = roomId || rid(6), topic = `coopgames-kg7x/v1p/${game}/${id}`, max = opts.max || 6;
+    const isHost = !roomId || !!opts.host, id = roomId || rid(6), topic = `coopgames-kg7x/v1p/${game}/${id}`, max = opts.max || 6;
     const me = { id: "p_" + rid(8), name: (opts.name || "Игрок").slice(0, 20), host: isHost };
     const handlers = {}, seen = {}, links = {}, dup = Dedupe();
     let players = isHost ? [me] : [], locked = false, closed = false, hostSeen = Date.now(), hostId = null, seq = 0, rtt = 0;
