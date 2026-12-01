@@ -29,7 +29,9 @@
   #menuBtn { width: 46px; justify-content: center; padding: 0; font-size: 20px; }
   #inv { height: 38px; font-size: 14px; background: linear-gradient(180deg, #ff7a9a, #d0304e); color: #fff; }
   #roster { display: flex; gap: 4px; flex-wrap: wrap; } #roster i { font-style: normal; font-size: 12px; font-weight: 900; color: #111; padding: 3px 8px; border-radius: 10px; }
-  #cap { font-size: 18px; }
+  #cap { font: 900 15px Rubik; background: rgba(40,12,24,.75); padding: 4px 9px; border-radius: 12px; } #cap:empty { display: none; }
+  #dailyBtn { height: 38px; font-size: 14px; color: #ffe08a; }
+  .al { background: #fbe9ec; border-radius: 14px; padding: 9px 12px; margin: 6px 0; } .al b { display: block; font-size: 15px; } .al span { font-size: 13px; color: #7a5a64; font-weight: 700; } .al.lock { opacity: .55; } .al div { display: flex; gap: 5px; margin-top: 5px; } .al i { font-style: normal; flex: 1; text-align: center; background: #f0d8de; border-radius: 10px; padding: 4px 0; font-size: 18px; } .al i.on { background: #ffd0dc; } .al i small { display: block; font-size: 10px; font-weight: 800; } .al .bar { margin-top: 6px; background: #ecd0d6; } .al .bar i { padding: 0; background: linear-gradient(90deg, #ff6a8a, #ffd34d); }
   #tip { left: 50%; transform: translateX(-50%); bottom: calc(22px + var(--sab)); max-width: 92%; background: rgba(40,12,24,.88); color: #fff; padding: 11px 18px; border-radius: 18px; font-weight: 900; font-size: 15px; text-align: center; display: none; box-shadow: 0 3px 0 rgba(0,0,0,.3); }
   #toast { z-index: 30; left: 50%; transform: translateX(-50%); top: calc(118px + var(--sat)); max-width: 90%; background: rgba(255,255,255,.95); color: #2a1018; padding: 9px 16px; border-radius: 16px; font-weight: 900; font-size: 14px; text-align: center; opacity: 0; transition: opacity .25s; }
   #toast.on { opacity: 1; }
@@ -68,7 +70,7 @@
 <div id="joy"><i></i></div>
 <div class="hud" id="top">
   <div class="row"><div class="chip" id="money">💵 0</div><div class="chip" id="prog"><span id="progT">Портовый переулок</span><div class="bar"><i id="progB"></i></div></div><button class="chip" id="menuBtn">☰</button></div>
-  <div class="row"><button class="chip" id="inv">👥 Позвать друга</button><div id="roster"></div><div id="cap"></div></div>
+  <div class="row"><button class="chip" id="inv">👥 Позвать</button><button class="chip" id="dailyBtn">📋 0/3</button><div id="roster"></div><div id="cap"></div></div>
 </div>
 <div class="hud" id="toast"></div>
 <div class="hud" id="tip"></div>
@@ -80,7 +82,7 @@
   <div class="sub">Держи заведение в портовом городе 1920-х. Можно одному или с друзьями — до 4 человек.</div>
   <button class="gold" id="play">Играть</button>
   <div class="code"><input id="codeIn" maxlength="6" placeholder="код друга"><button id="join">Войти</button></div>
-  <div class="age">18+ · все персонажи совершеннолетние · откровенных сцен нет — на их месте заглушки с ID · версия 7</div>
+  <div class="age">18+ · все персонажи совершеннолетние · откровенных сцен нет — на их месте заглушки с ID · версия 8</div>
 </div>
 <script>
 (function () { // в браузере Telegram окно сворачивается свайпом, когда страница в самом верху — держим её чуть прокрученной
@@ -92,7 +94,7 @@
   setTimeout(keep, 0); setInterval(keep, 500);
 })();
 </script>
-<script src="../shared/net.js?v=7"></script>
-<script type="module" src="main3.js?v=7"></script>
+<script src="../shared/net.js?v=8"></script>
+<script type="module" src="main4.js?v=8"></script>
 </body>
 </html>
