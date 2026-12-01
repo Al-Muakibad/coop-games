@@ -1,8 +1,8 @@
 // «Красный фонарь» v8 — картинка. Чистый стиль как в «Промысле». Зал строится по раскладке района (sim4.layout),
 // при переезде в новый район пересобирается. Цены — табличками над кругами, их ничто не закрывает.
-import { THREE, renderer, resize, mat, person, animPerson, label, coinMesh, bottle, canvasTex, cobbleTex, clamp, lerp, angLerp, rnd, setClean } from "./c3d.js?v=8";
-import { STATIONS, GUESTS, HELPERS, girlsOf, GIRL_XP } from "./data4.js?v=8";
-import { layout, padsOf, FRONT_Z, ZONE_R, ZONE_DX, QUEUE, DOOR, PAD_R, girlLv } from "./sim4.js?v=8";
+import { THREE, renderer, resize, mat, person, animPerson, label, coinMesh, bottle, canvasTex, cobbleTex, clamp, lerp, angLerp, rnd, setClean } from "./c3d.js?v=9";
+import { STATIONS, GUESTS, HELPERS, girlsOf, GIRL_XP } from "./data4.js?v=9";
+import { layout, padsOf, FRONT_Z, ZONE_R, ZONE_DX, QUEUE, DOOR, PAD_R, girlLv } from "./sim4.js?v=9";
 
 setClean(true);
 export const PCOL = ["#e8344c", "#3aa0e8", "#4ec26a", "#f2b01e"];

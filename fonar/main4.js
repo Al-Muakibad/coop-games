@@ -1,9 +1,10 @@
 // «Красный фонарь» v3 — оболочка: игра, ввод, интерфейс, звук, кооп до 4 человек.
 // Подключение как в «Промысле»: хозяин держит комнату сразу на всех серверах встреч с одним кодом,
 // гость стучится во все разом — встречаются там, где доступно обоим.
-import { ART4, ITEM_IC } from "./data4.js?v=8";
-import * as S from "./sim4.js?v=8";
-import { createView, PCOL } from "./view4.js?v=8";
+import { ART4, ITEM_IC } from "./data4.js?v=9";
+import * as S from "./sim4.js?v=9";
+import * as CI from "./city.js?v=9";
+import { createView, PCOL } from "./view4.js?v=9";
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -48,6 +49,7 @@ function loadGame() { try { const o = JSON.parse(localStorage.getItem(SAVE) || "
 function startWorld(fresh) {
   G = (!fresh && loadGame()) || S.newGame();
   const p = S.addPlayer(G, me, myName); L.x = p.x; L.z = p.z; L.init = true;
+  const off = S.cityOffline(G); if (off) setTimeout(() => toast(`🏙 Пока вас не было, сеть заработала 💰 ${view ? view.fmt(off) : off}`), 1500);
 }
 function ensureView() { if (!view) { view = createView(); hookView(); } view.resize(); }
 
@@ -76,6 +78,7 @@ function hostRooms() {
       r.on("roster", (pl) => { r._pl = pl.filter((p) => p.id !== r.me.id); syncPlayers(); });
       r.on("left", () => syncPlayers());
       r.on("in", (d, from) => { inputs[from] = d; });
+      r.on("op", (d, from) => { if (G && Array.isArray(d) && d[0] === "city") S.cityOp(G, from, d, S.ev); });
     }).catch(() => { if (--left <= 0 && !okN) { roomId = null; mode = "solo"; res(null); } });
   });
 }
@@ -123,7 +126,7 @@ canvas.addEventListener("pointerdown", (e) => { if (joyId !== null) return; joyI
 canvas.addEventListener("pointermove", (e) => { if (e.pointerId !== joyId) return; let dx = e.clientX - jx, dy = e.clientY - jy; const d = Math.hypot(dx, dy), Rr = 50; if (d > Rr) { dx = (dx / d) * Rr; dy = (dy / d) * Rr; } $("#joy").firstElementChild.style.transform = `translate(${dx}px,${dy}px)`; const k = Math.min(1, d / Rr), n = d > 4 ? 1 / d : 0; input.x = (e.clientX - jx) * n * k; input.z = (e.clientY - jy) * n * k; });
 function endJoy(e) { if (e.pointerId !== joyId) return; joyId = null; input.x = input.z = 0; $("#joy").style.display = "none"; }
 canvas.addEventListener("pointerup", endJoy); canvas.addEventListener("pointercancel", endJoy);
-document.addEventListener("touchmove", (e) => { if (!e.target.closest || !e.target.closest("#mbox,#over")) e.preventDefault(); }, { passive: false });
+document.addEventListener("touchmove", (e) => { if (!e.target.closest || !e.target.closest("#mbox,#over,#city")) e.preventDefault(); }, { passive: false });
 document.addEventListener("gesturestart", (e) => e.preventDefault());
 const keys = {}; addEventListener("keydown", (e) => (keys[e.key.toLowerCase()] = 1)); addEventListener("keyup", (e) => (keys[e.key.toLowerCase()] = 0));
 
@@ -133,12 +136,13 @@ $("#menuBtn").onclick = () => modal(`<h2>Меню</h2>
   ${mode === "guest" ? `<p class="muted">Ты в игре у друга. Игроков: ${Object.keys(V.P).length}</p>` : `<button class="gold" id="m-inv">👥 Позвать друзей (до 4)</button>${roomId ? `<p class="muted" style="text-align:center">Код комнаты: <b>${roomId}</b> · игроков ${Object.keys(G.P).length}</p>` : ""}`}
   <button class="ghost" id="m-al">♥ Девушки и сцены</button><button class="ghost" id="m-dl">📋 Задания дня</button><button class="ghost" id="m-ds">🗺 Районы</button>${V && V.done && mode !== "guest" ? `<button class="gold" id="m-mv">🚚 Переезд в новый район</button>` : ""}
   <button class="ghost" id="m-how">❓ Как играть</button><button class="ghost" id="m-name">✏️ Имя: ${myName}</button>
-  ${mode !== "guest" ? `<button class="ghost" id="m-cash">+💵 (тест)</button><button class="ghost" id="m-reset" style="color:#ff8a7a">🗑 Начать заново</button>` : ""}
-  <div class="muted" style="text-align:center;margin-top:8px;font-size:11.5px"><a href="v1/" style="color:#c9a8b8">прототип 1</a> · версия 8</div><button class="ghost" data-close>Закрыть</button>`, (b) => {
+  ${mode !== "guest" ? `<button class="ghost" id="m-cash">+💵 (тест)</button><button class="ghost" id="m-city">🏙 Открыть город (тест)</button><button class="ghost" id="m-reset" style="color:#ff8a7a">🗑 Начать заново</button>` : ""}
+  <div class="muted" style="text-align:center;margin-top:8px;font-size:11.5px"><a href="v1/" style="color:#c9a8b8">прототип 1</a> · версия 9</div><button class="ghost" data-close>Закрыть</button>`, (b) => {
   const i = b.querySelector("#m-inv"); if (i) i.onclick = () => { closeModal(); invite(); };
   b.querySelector("#m-how").onclick = intro; b.querySelector("#m-al").onclick = album; b.querySelector("#m-dl").onclick = dailyBox; b.querySelector("#m-ds").onclick = districts; const mv = b.querySelector("#m-mv"); if (mv) mv.onclick = showDone;
   b.querySelector("#m-name").onclick = () => { const n = prompt("Имя в игре", myName); if (n && n.trim()) { myName = n.trim().slice(0, 14); localStorage.setItem("fonar_name", myName); if (G && G.P[me]) G.P[me].name = myName; } closeModal(); };
   const c = b.querySelector("#m-cash"); if (c) c.onclick = () => { G.money += 500 * S.DISTRICTS[G.d].mult; closeModal(); };
+  const ct = b.querySelector("#m-city"); if (ct) ct.onclick = () => { S.addHouse(G, G.d); G.city.tre += 3000 * S.DISTRICTS[G.d].mult; closeModal(); openCity(); };
   const r = b.querySelector("#m-reset"); if (r) r.onclick = () => { if (confirm("Начать заново? Всё купленное пропадёт.")) { localStorage.removeItem(SAVE); location.href = location.pathname; } };
 });
 function intro() {
@@ -166,7 +170,12 @@ function hookView() {
     if (e.k === "district") { closeModal(); toast(`🚚 Банда переехала: ${S.DISTRICTS[e.d].n}. Новое: ${S.DISTRICTS[e.d].news}`); }
     if (e.k === "clean") sfx("ok", 0.4);
     if (e.k === "lost") sfx("bad", 0.3);
-    if (e.k === "done") showDone();
+    if (e.k === "done") showDone(e.first);
+    if (e.k === "cev") { toast(`🏙 В городе: ${e.t} — открой карту`); sfx("open"); }
+    if (e.k === "craid") { toast(`👮 Облава в сети! Казна потеряла 💰 ${view.fmt(e.lost)}`); sfx("bad"); haptic("heavy"); }
+    if (e.k === "chire") toast(`👤 ${e.m} теперь управляет домом «${S.DISTRICTS[e.d].n}»`);
+    if (e.k === "cup" || e.k === "cperk") { sfx("buy"); toast(`⬆ ${e.n} ★${e.lv}`); }
+    if (e.k === "cevdone") toast(`🏙 ${e.by}: ${e.n}`);
   });
 }
 function buyText(e) {
@@ -181,9 +190,9 @@ function buyText(e) {
   if (st.k === "adv") return "📣 Реклама — гостей больше";
   return e.ic + " " + e.n;
 }
-function showDone() {
+function showDone(first) {
   sfx("promo"); const last = V.d >= S.DISTRICTS.length - 1, nx = S.DISTRICTS[V.d + 1];
-  modal(`<h2>🏮 Красный фонарь зажжён!</h2><p style="text-align:center">${S.DISTRICTS[V.d].n} — ваш. Весь город говорит о вашем доме.</p><table class="rep"><tr><td>Заработано здесь</td><td>${view.fmt(V.earned)}</td></tr><tr><td>Гостей</td><td>${V.served}</td></tr></table>
+  modal(`<h2>🏮 Красный фонарь зажжён!</h2><p style="text-align:center">${S.DISTRICTS[V.d].n} — ваш. Весь город говорит о вашем доме.</p>${first ? `<div class="mech">🏙 <b>Открыта карта города.</b> Этот дом теперь работает сам — поставь управляющего и вкладывайся (кнопка «🏙 Город» сверху).</div>` : `<div class="mech">🏙 Дом добавлен в сеть на карте города.</div>`}<table class="rep"><tr><td>Заработано здесь</td><td>${view.fmt(V.earned)}</td></tr><tr><td>Гостей</td><td>${V.served}</td></tr></table>
   ${last ? `<div class="mech">Все пять районов пройдены. Дальше — новая ступень: управлять заведениями, потом городами. Её ещё нет.</div><button class="gold" data-close>Продолжить здесь</button>` : `<div class="mech">Следующий район: <b>${nx.n}</b>. Новое: ${nx.news}. Доход ×${nx.mult}. Гардероб и персонал едут с вами, касса и номера — с нуля.</div>${mode !== "guest" ? `<button class="gold" id="move">🚚 Переехать</button><button class="ghost" data-close>Остаться пока</button>` : `<p class="muted" style="text-align:center">Переезд запускает хозяин комнаты</p><button class="ghost" data-close>Ок</button>`}`}`, (b) => { const m = b.querySelector("#move"); if (m) m.onclick = () => { S.nextDistrict(G); const p = G.P[me]; L.x = p.x; L.z = p.z; saveGame(); closeModal(); }; }, "done" + V.d);
 }
 function bumpMoney() { const m = $("#money"); m.classList.remove("bump"); void m.offsetWidth; m.classList.add("bump"); }
@@ -230,6 +239,46 @@ function guideFor(V, P) {
   const p0 = pads.find((o) => o.p.kind === "step"); if (p0) return { x: p0.p.x, z: p0.p.z, tip: `Копим на «${p0.p.n}»: ещё 💵 ${view.fmt(Math.max(0, Math.ceil(p0.left - V.money)))}` };
   return { tip: "" };
 }
+
+
+/* ---------- ступень 2: сеть заведений на карте города ---------- */
+function cop(...a) { const op = ["city", ...a]; if (mode === "guest") guestRoom && guestRoom.send("op", op); else S.cityOp(G, me, op, S.ev); haptic("light"); sfx("pick"); }
+let cityOpen = false, citySel = 0, cityKey = "";
+const PLOTS = [{ x: 24, y: 79 }, { x: 74, y: 77 }, { x: 25, y: 45 }, { x: 75, y: 43 }, { x: 50, y: 14 }];
+function openCity() { cityOpen = true; cityKey = ""; $("#city").style.display = "flex"; sfx("open"); renderCity(); }
+function closeCity() { cityOpen = false; $("#city").style.display = "none"; }
+function renderCity() {
+  const C = V && V.city; if (!cityOpen || !C) return;
+  const f = view.fmt, tre = C.t, houses = C.h, hs = houses.find((h) => h.d === citySel) || houses[0];
+  if (hs) citySel = hs.d;
+  const can = (v) => tre >= v;
+  const plot = S.DISTRICTS.map((D, i) => { const h = houses.find((x) => x.d === i), p = PLOTS[i]; const inc = h ? Math.round(CI.houseInc({ buffs: [], ...C, houses }, h) * 60 * (C.bf || 1)) : 0;
+    return `<button class="plot ${h ? "own" : "lock"} ${h && h.d === citySel ? "sel" : ""}" style="left:${p.x}%;top:${p.y}%" data-sel="${i}"><b>${h ? "🏮" : "🔒"}</b><span>${D.n}</span><small>${h ? `💰 ${f(inc)}/мин${h.mgr ? " · " + CI.MGR[h.mgr].n : " · без управляющего"}` : i <= V.d ? "зажги фонарь, чтобы открыть" : "впереди"}</small></button>`; }).join("");
+  let panel = "";
+  if (hs) {
+    const m = hs.mgr && CI.MGR[hs.mgr];
+    const mgr = m ? `<div class="mg"><b>👤 ${m.n}</b><span>опыт ${"★".repeat(m.exp)}${"☆".repeat(5 - m.exp)} · честность ${Math.round(m.honest * 100)}% · амбиции ${Math.round(m.amb * 100)}%</span><small>${m.look}. Доход дома ×${CI.mgrK(m).toFixed(2)}${m.amb > 0.55 ? " · может попросить прибавку" : ""}</small><button class="ghost sm" data-fire="${houses.indexOf(hs)}">Уволить</button></div>`
+      : `<div class="mg warn"><b>Нет управляющего</b><small>Без него дом приносит только 40%. Наймите кого-то из кандидатов:</small></div>${C.c.map((id) => { const c = CI.MGR[id], v = CI.hireCost(hs.d, c); return `<button class="oc ${can(v) ? "ok" : ""}" data-hire="${id}" ${can(v) ? "" : "disabled"}><div class="tx"><b>👤 ${c.n} · опыт ${"★".repeat(c.exp)}</b><span>${c.look}; честность ${Math.round(c.honest * 100)}%, амбиции ${Math.round(c.amb * 100)}% → доход ×${CI.mgrK(c).toFixed(2)}</span></div><div class="pr">💰 ${f(v)}</div></button>`; }).join("")}`;
+    const ups = Object.entries(CI.HOUSE_UP).map(([k, u]) => { const lv = hs[k], mx = lv >= u.max, v = mx ? 0 : CI.upCost(hs.d, k, lv); return `<button class="oc ${!mx && can(v) ? "ok" : ""}" data-up="${k}" ${!mx && can(v) ? "" : "disabled"}><div class="tx"><b>${u.ic} ${u.n} ★${lv}/${u.max}</b><span>${u.d}</span></div><div class="pr">${mx ? "MAX" : "💰 " + f(v)}</div></button>`; }).join("");
+    panel = `<h3>🏮 ${S.DISTRICTS[hs.d].n}</h3>${mgr}${ups}`;
+  }
+  const perks = Object.entries(CI.PERKS).map(([k, p]) => { const lv = C.p[k], mx = lv >= p.max, v = mx ? 0 : CI.perkCost(k, lv); return `<button class="oc ${!mx && can(v) ? "ok" : ""}" data-perk="${k}" ${!mx && can(v) ? "" : "disabled"}><div class="tx"><b>${p.ic} ${p.n} ★${lv}/${p.max}</b><span>${p.d}</span></div><div class="pr">${mx ? "MAX" : "💰 " + f(v)}</div></button>`; }).join("");
+  const ev = C.ev ? `<div class="cev"><small>СОБЫТИЕ · ${C.ev.art || ""}</small><b>${C.ev.t}</b><p>${C.ev.d}</p>${C.ev.a.map((o, i) => `<button class="${i ? "ghost" : "gold"}" data-ev="${i}">${o.n}</button>`).join("")}</div>` : "";
+  const key = JSON.stringify([houses, C.c, C.p, C.ev && C.ev.t, citySel, Math.floor(Math.log2(tre + 1) * 4), V.d]);
+  const top = `<div class="chd"><div><b>🏙 Сеть «Красный фонарь»</b><span>Казна: <i id="ctre">💰 ${f(tre)}</i> · <i id="cinc">+${f(C.inc)}/мин</i>${C.bf !== 1 ? ` · события ×${C.bf}` : ""}</span><div class="heat"><i id="cheat" style="width:${C.heat}%"></i><u>👮 внимание полиции</u></div></div><button class="x" id="cclose">✕</button></div>`;
+  if (key === cityKey) { $("#ctre").textContent = "💰 " + f(tre); $("#cinc").textContent = "+" + f(C.inc) + "/мин"; $("#cheat").style.width = C.heat + "%"; return; }
+  cityKey = key;
+  const el = $("#city");
+  el.innerHTML = `${top}<div class="cbody">${ev}<div class="map">${plot}</div><p class="muted cnote">Здесь ты уже не бегаешь: ставишь управляющих и вкладываешь Казну. Дома приносят деньги и пока игра закрыта (половину, до 8 часов). Внимание полиции дойдёт до 100 — облава заберёт четверть Казны.</p>${panel}<h3>🤝 Связи банды</h3><p class="muted">Ускоряют беготню в районах — для всей банды.</p>${perks}<div class="mech">Следующая ступень — <b>Республика</b>: когда все пять домов будут в сети. Скоро.</div></div>`;
+  el.querySelector("#cclose").onclick = closeCity;
+  el.querySelectorAll("[data-sel]").forEach((b) => (b.onclick = () => { citySel = +b.dataset.sel; cityKey = ""; renderCity(); }));
+  el.querySelectorAll("[data-hire]").forEach((b) => (b.onclick = () => cop("hire", b.dataset.hire, houses.indexOf(hs))));
+  el.querySelectorAll("[data-fire]").forEach((b) => (b.onclick = () => { if (confirm("Уволить управляющего?")) cop("fire", +b.dataset.fire); }));
+  el.querySelectorAll("[data-up]").forEach((b) => (b.onclick = () => cop("up", houses.indexOf(hs), b.dataset.up)));
+  el.querySelectorAll("[data-perk]").forEach((b) => (b.onclick = () => cop("perk", b.dataset.perk)));
+  el.querySelectorAll("[data-ev]").forEach((b) => (b.onclick = () => cop("ev", +b.dataset.ev)));
+}
+$("#cityBtn").onclick = openCity;
 
 /* ---------- 18+ заглушка ---------- */
 let peekRoom = null;
@@ -287,6 +336,8 @@ function hud(P) {
   const all = S.stepsOf(V.d), n = all.filter((s) => V.got[s.id]).length;
   $("#money").textContent = "💵 " + view.fmt(V.money);
   $("#progT").textContent = `${S.DISTRICTS[V.d].n} · ${n}/${all.length}`; $("#progB").style.width = (n / all.length) * 100 + "%";
+  const cb = $("#cityBtn"); cb.style.display = V.city && V.city.h.length ? "flex" : "none"; if (V.city) cb.classList.toggle("dot", !!V.city.ev);
+  if (cityOpen) renderCity();
   const dd = (V.daily || []).filter((t) => t[3]).length; $("#dailyBtn").textContent = `📋 ${dd}/${(V.daily || []).length || 3}`;
   $("#roster").innerHTML = Object.keys(V.P).length > 1 ? Object.values(V.P).map((p) => `<i style="background:${PCOL[p.c]}">${p.name}</i>`).join("") : "";
   $("#inv").style.display = mode === "guest" ? "none" : "flex";
@@ -303,4 +354,4 @@ const sp = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || QS.get(
 const inv = (/^r([a-z0-9]{6})$/.exec(sp) || [])[1] || QS.get("room");
 if (inv) joinRoom(inv);
 else if (QS.get("go")) begin(QS.get("go") === "new");
-window.__fonar = { get view() { return view; }, get G() { return G; }, get V() { return V; }, get me() { return me; }, L, input, S, get rooms() { return rooms; }, get guestRoom() { return guestRoom; }, invite, hostRooms, get roomId() { return roomId; } };
+window.__fonar = { openCity, cop, get view() { return view; }, get G() { return G; }, get V() { return V; }, get me() { return me; }, L, input, S, get rooms() { return rooms; }, get guestRoom() { return guestRoom; }, invite, hostRooms, get roomId() { return roomId; } };

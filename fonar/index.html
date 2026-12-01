@@ -63,6 +63,26 @@
   .spin { width: 46px; height: 46px; border-radius: 50%; border: 5px solid #f0d0d8; border-top-color: #d0304e; margin: 6px auto; animation: sp 0.9s linear infinite; } @keyframes sp { to { transform: rotate(360deg); } }
   html.sf { position: static; overflow-y: scroll; height: 100%; scrollbar-width: none; } html.sf::-webkit-scrollbar { display: none; }
   html.sf body { position: relative; inset: auto; height: calc(100% + 80px); overflow: visible; }
+  #cityBtn { height: 38px; font-size: 14px; color: #a8e0ff; position: relative; } #cityBtn.dot::after { content: ""; position: absolute; right: -2px; top: -2px; width: 12px; height: 12px; border-radius: 50%; background: #ff3a5a; box-shadow: 0 0 0 2px #2a1018; }
+  #city { position: fixed; inset: 0; z-index: 18; display: none; flex-direction: column; background: #f6efe4; color: #2a1018; touch-action: pan-y; }
+  #city .chd { display: flex; gap: 8px; align-items: flex-start; padding: calc(12px + var(--sat)) 14px 10px; background: #2a1018; color: #fff; }
+  #city .chd > div { flex: 1; } #city .chd b { font: 900 18px "Playfair Display", serif; display: block; } #city .chd span { font-size: 13px; font-weight: 800; color: #f0d8a0; } #city .chd i { font-style: normal; }
+  #city .x { width: 40px; height: 40px; border-radius: 12px; background: rgba(255,255,255,.15); font-size: 18px; color: #fff; }
+  #city .heat { position: relative; height: 16px; border-radius: 8px; background: rgba(255,255,255,.15); margin-top: 6px; overflow: hidden; } #city .heat i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #3a8ac8, #ff3a3a); } #city .heat u { position: relative; text-decoration: none; font-size: 10.5px; font-weight: 900; padding-left: 8px; line-height: 16px; }
+  #city .cbody { flex: 1; overflow: auto; padding: 10px 12px calc(20px + var(--sab)); overscroll-behavior: contain; }
+  #city .map { position: relative; height: 350px; border-radius: 18px; margin: 4px 0 8px; overflow: hidden; background: radial-gradient(circle at 30% 20%, #4a6a4a, #2a3a2a 70%); box-shadow: inset 0 0 0 3px #b8862a; }
+  #city .map::before { content: ""; position: absolute; left: -10%; right: -10%; top: 46%; height: 34px; background: #3a6a9a; transform: rotate(-12deg); box-shadow: 0 0 0 4px #8aa0b0; }
+  #city .map::after { content: ""; position: absolute; left: 48%; top: -5%; bottom: -5%; width: 14px; background: #7a6a5a; transform: rotate(8deg); }
+  #city .plot { position: absolute; transform: translate(-50%, -50%); z-index: 2; width: 112px; padding: 6px 4px; border-radius: 14px; background: rgba(255,255,255,.92); color: #2a1018; display: flex; flex-direction: column; align-items: center; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+  #city .plot b { font-size: 22px; } #city .plot span { font-size: 12px; font-weight: 900; line-height: 1.1; text-align: center; } #city .plot small { font-size: 10px; font-weight: 800; color: #6a4a54; text-align: center; line-height: 1.15; }
+  #city .plot.lock { opacity: .6; } #city .plot.sel { box-shadow: 0 0 0 3px #ffd34d, 0 4px 0 rgba(0,0,0,.35); }
+  #city h3 { font: 900 18px "Playfair Display", serif; color: #b0102e; margin: 12px 2px 4px; }
+  #city .cnote { font-size: 12.5px; margin: 0 2px 6px; }
+  #city .mg { background: #fff; border-radius: 14px; padding: 9px 12px; margin: 6px 0; } #city .mg b { display: block; } #city .mg span { font-size: 12.5px; font-weight: 800; color: #6a4a54; display: block; } #city .mg small { font-size: 12px; color: #8a6a74; display: block; margin-top: 2px; } #city .mg.warn { background: #ffe8d8; }
+  #city .ghost.sm { width: auto; padding: 7px 12px; font-size: 13px; }
+  #city .oc { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; background: #fff; border: 2px solid transparent; border-radius: 13px; padding: 9px 10px; margin-bottom: 6px; color: #2a1018; }
+  #city .oc.ok { border-color: #2a8a3a; background: #eaffe4; } #city .oc:disabled { opacity: .6; } #city .oc .tx { flex: 1; } #city .oc b { display: block; font-size: 14px; } #city .oc span { font-size: 12px; color: #6a5060; font-weight: 700; } #city .oc .pr { font: 900 14px Rubik; white-space: nowrap; }
+  #city .cev { background: #2a1018; color: #fff; border-radius: 16px; padding: 12px; margin: 6px 0 10px; box-shadow: 0 0 0 3px #ffd34d; } #city .cev small { color: #d9a93a; font-weight: 900; font-size: 11px; } #city .cev b { display: block; font: 900 19px "Playfair Display", serif; margin: 2px 0; } #city .cev p { margin: 4px 0 8px; font-size: 14px; color: #f0d8e0; }
 </style>
 </head>
 <body>
@@ -70,19 +90,20 @@
 <div id="joy"><i></i></div>
 <div class="hud" id="top">
   <div class="row"><div class="chip" id="money">💵 0</div><div class="chip" id="prog"><span id="progT">Портовый переулок</span><div class="bar"><i id="progB"></i></div></div><button class="chip" id="menuBtn">☰</button></div>
-  <div class="row"><button class="chip" id="inv">👥 Позвать</button><button class="chip" id="dailyBtn">📋 0/3</button><div id="roster"></div><div id="cap"></div></div>
+  <div class="row"><button class="chip" id="inv">👥 Позвать</button><button class="chip" id="dailyBtn">📋 0/3</button><button class="chip" id="cityBtn" style="display:none">🏙 Город</button><div id="roster"></div><div id="cap"></div></div>
 </div>
 <div class="hud" id="toast"></div>
 <div class="hud" id="tip"></div>
 <button id="peek">👁</button>
 <div id="modal"><div id="mbox"></div></div>
 <div id="over"></div>
+<div id="city"></div>
 <div id="start">
   <h1>Красный<br>фонарь</h1>
   <div class="sub">Держи заведение в портовом городе 1920-х. Можно одному или с друзьями — до 4 человек.</div>
   <button class="gold" id="play">Играть</button>
   <div class="code"><input id="codeIn" maxlength="6" placeholder="код друга"><button id="join">Войти</button></div>
-  <div class="age">18+ · все персонажи совершеннолетние · откровенных сцен нет — на их месте заглушки с ID · версия 8</div>
+  <div class="age">18+ · все персонажи совершеннолетние · откровенных сцен нет — на их месте заглушки с ID · версия 9</div>
 </div>
 <script>
 (function () { // в браузере Telegram окно сворачивается свайпом, когда страница в самом верху — держим её чуть прокрученной
@@ -94,7 +115,7 @@
   setTimeout(keep, 0); setInterval(keep, 500);
 })();
 </script>
-<script src="../shared/net.js?v=8"></script>
-<script type="module" src="main4.js?v=8"></script>
+<script src="../shared/net.js?v=9"></script>
+<script type="module" src="main4.js?v=9"></script>
 </body>
 </html>

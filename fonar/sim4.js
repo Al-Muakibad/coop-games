@@ -1,7 +1,8 @@
 // «Красный фонарь» v8 — логика мира (без графики). Как «Промысел»: всё на своих местах, покупки на площадках.
 // Глубина: районы (5), многоуровневый гардероб и персонал, уровни номеров и помощников, девушки растут, задания дня.
 // Считает только хозяин; гости получают снимок (snapshot → unpack) и сами двигают только себя.
-import { STATIONS, GUESTS, DISTRICTS, HELPERS, RUNNER_OF, WARD, CREW, ROOM_LV, HELPER_LV, GIRL_XP, girlsOf, sceneId, DAILY } from "./data4.js?v=8";
+import { STATIONS, GUESTS, DISTRICTS, HELPERS, RUNNER_OF, WARD, CREW, ROOM_LV, HELPER_LV, GIRL_XP, girlsOf, sceneId, DAILY } from "./data4.js?v=9";
+import { cityInit, addHouse, cityStep, cityOp, cityPack, cityInc, cityOffline } from "./city.js?v=9";
 
 export const CUST = [1, 1.6, 2.1, 2.6];        // поток гостей от числа игроков
 export const COSTM = [1, 1.2, 1.35, 1.5];       // цены от числа игроков
@@ -70,7 +71,8 @@ export const wardMax = (k, d) => WARD[k].max + WARD[k].ext * d;
 export const crewMax = (k, d) => CREW[k].max + CREW[k].ext * d;
 const lvCost = (u, lv) => Math.round((u.base * Math.pow(u.mult, lv)) / 5) * 5;
 export const nP = (W) => clamp(W.n || Object.keys(W.P).length || 1, 1, 4);
-const cm = (W) => COSTM[nP(W) - 1];
+export const perksOf = (W) => (W.city ? W.city.perks || W.city.p : null) || { fame: 0, credit: 0, start: 0, staff: 0 };
+const cm = (W) => COSTM[nP(W) - 1] * (1 - 0.04 * perksOf(W).credit);
 const r5 = (v) => Math.round(v / 5) * 5;
 
 // все площадки, что сейчас видны (одинаково у хозяина и гостя)
@@ -99,7 +101,8 @@ function setupDistrict(G, d) {
   G.st = {}; for (const k in L.st) G.st[k] = { stock: k === "laundry" ? 3 : 0, t: 0, open: k === "laundry" };
   for (const p of Object.values(G.P)) { p.x = -0.8 + p.c * 0.6; p.z = 4.6; p.stack = []; p.lead = []; }
 }
-export function nextDistrict(G) { if (G.d >= DISTRICTS.length - 1) return false; setupDistrict(G, G.d + 1); G.money = 0; ev(G, "district", { d: G.d }); return true; }
+export function nextDistrict(G) { if (G.d >= DISTRICTS.length - 1) return false; setupDistrict(G, G.d + 1); G.money = Math.round(perksOf(G).start * 3 * 60 * cityInc(G.city)); ev(G, "district", { d: G.d }); return true; }
+export { cityOp, cityOffline, cityInit, addHouse };
 export function ev(G, k, o = {}) { G.ev.push({ i: ++G.evId, k, ...o }); if (G.ev.length > 40) G.ev.splice(0, G.ev.length - 40); }
 export function addPlayer(G, id, name) {
   if (G.P[id]) { G.P[id].name = name || G.P[id].name; return G.P[id]; }
@@ -148,8 +151,8 @@ function buyPad(G, pd) {
     const s = pd.s; G.got[s.id] = 1;
     if (s.k === "room") G.rooms[s.i].open = true;
     if (s.k === "station") { G.st[s.s].open = true; G.st[s.s].stock = 2; }
-    if (s.k === "hire") { const hm = homeOf(L, s.h, s.hn); G.H.push({ id: G.nid++, k: s.h, it: HELPERS[s.h].it || null, sid: s.id, hx: hm.x, hz: hm.z, x: hm.x, z: hm.z, yaw: 0, stack: [], lead: [], act: 0, tg: null, mv: 0, lv: 1 }); }
-    if (s.k === "light") { G.done = true; ev(G, "done", { d: G.d }); }
+    if (s.k === "hire") { const hm = homeOf(L, s.h, s.hn); G.H.push({ id: G.nid++, k: s.h, it: HELPERS[s.h].it || null, sid: s.id, hx: hm.x, hz: hm.z, x: hm.x, z: hm.z, yaw: 0, stack: [], lead: [], act: 0, tg: null, mv: 0, lv: 1 + perksOf(G).staff }); }
+    if (s.k === "light") { G.done = true; const first = !G.city || !G.city.houses.length; addHouse(G, G.d); ev(G, "done", { d: G.d, first }); }
   }
   if (pd.kind === "ward") G.ward[pd.u]++;
   if (pd.kind === "crew") G.crew[pd.u]++;
@@ -169,6 +172,7 @@ export const girlLv = (xp) => { let l = 1; for (let i = 1; i < GIRL_XP.length; i
 /* ---------- шаг ---------- */
 export function step(G, dt, inputs) {
   G.t += dt; ensureDaily(G);
+  if (G.city) { cityStep(G, dt, ev); G.city.lastT = Date.now(); }
   const M = DISTRICTS[G.d].mult;
   for (const p of Object.values(G.P)) {
     const inp = inputs[p.id]; if (!inp || inp.x == null) continue;
@@ -227,7 +231,7 @@ function stepRoom(G, r, dt) {
   const c = G.C.find((k) => k.id === r.cl), gt = GUESTS[c ? c.type : "sailor"], glv = girlLv(r.xp);
   r.st = "dirty"; r.cl = null;
   for (const it of gt.req) r.has = r.has.replace(it, "");
-  const pay = Math.round(14 * DISTRICTS[G.d].mult * (1 + 0.25 * (r.lvl - 1)) * (1 + 0.12 * (glv - 1)) * gt.k);
+  const pay = Math.round(14 * DISTRICTS[G.d].mult * (1 + 0.25 * (r.lvl - 1)) * (1 + 0.12 * (glv - 1)) * gt.k * (1 + 0.1 * perksOf(G).fame));
   r.cash += pay; G.earned += pay; G.total += pay; G.served++;
   daily(G, "serve"); daily(G, "earn", pay); if (gt.req) daily(G, "req"); if (c && c.type === "special") daily(G, "special");
   r.xp += c && c.type === "special" ? 3 : 1; const after = girlLv(r.xp);
@@ -309,7 +313,7 @@ export function snapshot(G) {
     H: G.H.map((h) => [h.id, HK.indexOf(h.k), r2(h.x), r2(h.z), r2(h.yaw), h.stack.join(""), h.lead.length, h.mv ? 1 : 0, h.lv, h.hx, h.hz, h.sid]),
     P: Object.values(G.P).map((p) => [p.id, p.name, p.c, r2(p.x), r2(p.z), r2(p.yaw), p.stack.join(""), p.lead.length, p.lead.map((id) => { const c = G.C.find((k) => k.id === id); return c ? CT.indexOf(c.type) + ":" + c.wr : ""; }).join(",")]),
     dl: G.daily ? G.daily.tasks.map((t) => [t.id, t.goal, Math.floor(t.prog), t.done ? 1 : 0]) : [], al: Object.keys(G.album).length,
-    ev: G.ev.slice(-20), n: nP(G),
+    ct: cityPack(G), ev: G.ev.slice(-20), n: nP(G),
   };
 }
 export function unpack(o, prev) {
@@ -321,7 +325,7 @@ export function unpack(o, prev) {
   V.C = o.C.map((a) => ({ id: a[0], type: CT[a[1]], x: a[2], z: a[3], yaw: a[4], st: CS[a[5]], mood: a[6], pat: a[7], mv: a[8], wr: a[9] }));
   V.H = o.H.map((a) => ({ id: a[0], k: HK[a[1]], x: a[2], z: a[3], yaw: a[4], stack: a[5] ? a[5].split("") : [], leadN: a[6], mv: a[7], lv: a[8], hx: a[9], hz: a[10], sid: a[11] }));
   V.P = {}; for (const a of o.P) V.P[a[0]] = { id: a[0], name: a[1], c: a[2], x: a[3], z: a[4], yaw: a[5], stack: a[6] ? a[6].split("") : [], leadN: a[7], lead: a[8] ? a[8].split(",").map((s) => { const [t, w] = s.split(":"); return { type: CT[+t], wr: +w }; }) : [] };
-  V.daily = o.dl || []; V.ev = o.ev || [];
+  V.city = o.ct || null; V.daily = o.dl || []; V.ev = o.ev || [];
   return V;
 }
 export { DISTRICTS, STATIONS, GUESTS, HELPERS, WARD, CREW, girlsOf, sceneId, GIRL_XP, DAILY };
