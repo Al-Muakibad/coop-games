@@ -82,6 +82,31 @@
   #lobby .roomcode { font: 900 30px Rubik; letter-spacing: 6px; color: #fff; background: rgba(255,255,255,.08); padding: 6px 16px; border-radius: 14px; }
   #lobby .pl { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 320px; } #lobby .pl div { padding: 10px; border-radius: 12px; font-weight: 900; color: #111; }
   #lobby .gold, #lobby .ghost { max-width: 320px; }
+
+  /* ар-деко: золото, тёмный бархат, тонкие двойные рамки */
+  .chip { background: linear-gradient(180deg, rgba(48,14,34,.9), rgba(24,6,18,.9)); border: 1px solid rgba(217,169,58,.55); box-shadow: inset 0 0 0 2px rgba(0,0,0,.35), inset 0 0 0 3px rgba(217,169,58,.18); }
+  .deco { height: 30px; font-size: 12.5px; color: #f2dca0; pointer-events: auto; }
+  #tips { font-family: Rubik; color: #d8b8ff; }
+  #money.bump { animation: bump .35s; } @keyframes bump { 40% { transform: scale(1.25); color: #fff; } }
+  .flycoin { position: fixed; z-index: 40; font-size: 22px; pointer-events: none; margin: -11px 0 0 -11px; }
+  #tip { background: linear-gradient(180deg, #ffe07a, #ffc83a); border: 2px solid #8a5a10; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+  #tip::before { content: "➜ "; }
+  #vign { position: fixed; inset: 0; z-index: 4; pointer-events: none; box-shadow: inset 0 0 120px 30px rgba(255,0,40,.0); transition: box-shadow .4s; }
+  #vign.on { animation: vign .7s infinite alternate; } @keyframes vign { from { box-shadow: inset 0 0 90px 20px rgba(255,0,40,.35); } to { box-shadow: inset 0 0 140px 50px rgba(255,0,40,.6); } }
+  .big { border: 2px solid rgba(0,0,0,.25); font-family: Rubik; letter-spacing: .3px; }
+  #act { animation: pulse 1s infinite alternate; } @keyframes pulse { to { transform: translateY(-3px); box-shadow: 0 7px 0 rgba(0,0,0,.35); } }
+  #mbox { border: 1px solid rgba(217,169,58,.6); box-shadow: inset 0 0 0 4px rgba(0,0,0,.3), inset 0 0 0 5px rgba(217,169,58,.25), 0 20px 60px rgba(0,0,0,.6); }
+  #mbox h2 { text-align: center; } #mbox h2::after { content: ""; display: block; width: 90px; height: 2px; margin: 6px auto 0; background: linear-gradient(90deg, transparent, #d9a93a, transparent); }
+  .sheet { border: 2px solid #b8862a; box-shadow: inset 0 0 0 3px rgba(255,255,255,.4), 0 -8px 30px rgba(0,0,0,.5); }
+  .sh-h { position: relative; padding-right: 36px; } .sh-h .x { position: absolute; right: 0; top: 0; width: 32px; height: 32px; border-radius: 10px; background: rgba(0,0,0,.12); color: #2a1a08; font-size: 16px; }
+  .goal { position: relative; height: 26px; border-radius: 13px; background: rgba(255,255,255,.1); overflow: hidden; border: 1px solid rgba(217,169,58,.5); margin: 4px 0 8px; }
+  .goal i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #ff6a8a, #ffd34d); } .goal span { position: relative; display: block; text-align: center; line-height: 24px; font: 900 13.5px Rubik; color: #fff; text-shadow: 0 1px 2px #000; }
+  .card .tx em { display: block; font-style: normal; font-size: 10.5px; font-weight: 900; letter-spacing: .5px; text-transform: uppercase; color: #d9a93a; }
+  .card .vt i { width: 20px; height: 20px; font-style: normal; font-size: 11px; font-weight: 900; color: #111; display: flex; align-items: center; justify-content: center; }
+  .card:active { transform: scale(.98); } .vh { margin-bottom: 4px !important; }
+  .mech.warn { background: rgba(255,80,80,.1); border-color: rgba(255,120,120,.4); color: #ffb0a8; }
+  .flow { display: flex; align-items: stretch; gap: 4px; margin: 8px 0 12px; } .flow div { flex: 1; background: rgba(255,255,255,.06); border: 1px solid rgba(217,169,58,.35); border-radius: 12px; padding: 7px 4px; font-size: 11.5px; font-weight: 800; text-align: center; color: var(--muted); line-height: 1.25; } .flow div b { display: block; font-size: 24px; margin-bottom: 2px; } .flow s { text-decoration: none; align-self: center; color: #d9a93a; font-weight: 900; }
+  .flow.sm div b { font-size: 18px; }
 </style>
 </head>
 <body>
@@ -94,8 +119,9 @@
     <div class="chip" id="lives">❤️❤️❤️</div>
     <button class="chip" id="menuBtn">☰</button>
   </div>
-  <div class="row"><div class="chip" id="tips" style="height:26px;font-size:12.5px">💸 0</div><div id="roster"></div></div>
+  <div class="row"><button class="chip deco" id="offBtn">📒 Контора</button><button class="chip deco" id="wardBtn">👔 Гардероб · <span id="tips">💸 0</span></button><div id="roster"></div></div>
 </div>
+<div id="vign"></div>
 <div class="hud" id="raid"></div>
 <div class="hud" id="toast"></div>
 <div class="hud" id="tip"></div>
@@ -110,11 +136,11 @@
   <button class="gold" id="solo">Играть одному</button>
   <button class="gold" id="host">👥 Собрать банду (до 4)</button>
   <div class="code"><input id="codeIn" maxlength="6" placeholder="код комнаты"><button id="join">Войти</button></div>
-  <div class="age">18+ · все персонажи совершеннолетние · откровенных сцен нет — на их месте заглушки с ID<br><a href="v1/" style="color:#c9a8b8">старый прототип с тремя этапами</a> · версия 4</div>
+  <div class="age">18+ · все персонажи совершеннолетние · откровенных сцен нет — на их месте заглушки с ID<br><a href="v1/" style="color:#c9a8b8">старый прототип с тремя этапами</a> · версия 5</div>
 </div>
 <div id="lobby"></div>
 
-<script src="../shared/net.js?v=4"></script>
-<script type="module" src="main.js?v=4"></script>
+<script src="../shared/net.js?v=5"></script>
+<script type="module" src="main.js?v=5"></script>
 </body>
 </html>

@@ -6,10 +6,10 @@
 // Облава: 20 секунд паники — убрать грязные номера и выручку.
 // Баланс под 1–4 игроков — множители потока и терпения (как в PlateUp!).
 
-import { GIRLS, GIRL, CLIENTS } from "./data.js?v=4";
+import { GIRLS, GIRL, CLIENTS } from "./data.js?v=5";
 
 export const CUST = [0.8, 1, 1.25, 1.5], PATI = [0.75, 1, 1.1, 1.15];
-export const NIGHTS_PER_LOC = 6, NIGHT_LEN = 150, RAID_FROM = 3;
+export const NIGHTS_PER_LOC = 6, NIGHT_LEN = 150, RAID_FROM = 3, VOTE_T = 30;
 export const LOCS = [
   { id: "alley", n: "Переулок «У стены»" },
   { id: "pier", n: "Причал" },
@@ -189,7 +189,7 @@ function endNight(G) {
   for (const p of players(G)) p.nightTips = 0;
   if (G.strikes >= 3) { G.report.over = true; G.offer = null; return; }
   if (ok && G.night % NIGHTS_PER_LOC === 0) G.report.promo = LOCS[Math.min(LOCS.length - 1, G.loc + 1)].n;
-  G.offer = makeOffer(G); G.votes = {};
+  G.offer = makeOffer(G); G.votes = {}; G.vt = VOTE_T;
   ev(G, "morning"); ev(G, "sfx", { s: ok ? "promo" : "bad" });
 }
 function makeOffer(G) {
@@ -201,7 +201,8 @@ function makeOffer(G) {
 }
 function resolveVote(G) {
   const cnt = {}; for (const v of Object.values(G.votes)) cnt[v] = (cnt[v] || 0) + 1;
-  const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0][0];
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]);
+  const best = top.length ? top[0][0] : 0; // никто не выбрал — берём первую карту
   const id = G.offer[+best]; G.flags[id] = (G.flags[id] || 0) + 1;
   if (id === "girl") crate(G, "room", ["fire", "sweet", "chic"][G.girls.length % 3]);
   if (["bar", "shelf", "post", "carpet", "lift"].includes(id)) crate(G, id);
@@ -219,6 +220,7 @@ export function restart(G) { const g = newGame(); for (const p of players(G)) { 
 /* ---------- шаг мира (только у хозяина) ---------- */
 export function step(G, dt, inputs) {
   G.t += dt;
+  if (G.ph === "morning" && G.offer) { G.vt = (G.vt ?? VOTE_T) - dt; if (G.vt <= 0) resolveVote(G); }
   // позиции присылают сами игроки
   for (const p of players(G)) {
     const inp = inputs[p.id]; if (!inp) continue;
@@ -355,7 +357,7 @@ const r2 = (v) => Math.round(v * 100) / 100;
 export function snapshot(G, full) {
   const o = {
     t: r2(G.t), ph: G.ph, pt: r2(G.pt), n: G.night, loc: G.loc, m: G.money, sk: G.strikes, e: G.earned, tg: G.target, lost: G.lost,
-    rd: G.raid ? r2(G.raid.t) : 0, of: G.offer, vo: G.votes, rp: G.report, fl: G.flags, sv: G.stVer,
+    rd: G.raid ? r2(G.raid.t) : 0, of: G.offer, vo: G.votes, rp: G.report, fl: G.flags, sv: G.stVer, vt: G.offer ? Math.ceil(G.vt ?? VOTE_T) : 0,
     P: players(G).map((p) => [p.id, p.name, p.c, r2(p.x), r2(p.z), r2(p.yaw), p.hands.join(""), p.carry.length, p.tips, p.ready ? 1 : 0, p.lv.spd, p.lv.lead, p.lv.hands, p.holding || 0]),
     C: G.C.map((c) => [c.id, TI[c.type], r2(c.x), r2(c.z), r2(c.yaw || 0), CS.indexOf(c.st), c.mood, Math.round(c.pat || 0), r2(c.mv || 0)]),
     D: G.S.map((s) => [s.id, RS.indexOf(s.st), s.cash, s.bottle ? 1 : 0, s.stock, s.st === "room" ? r2(s.t / s.dur) : 0, s.carried ? 1 : 0, r2(s.x), r2(s.z)]),
@@ -367,7 +369,7 @@ export function snapshot(G, full) {
 // гость: разворачиваем снимок в «вид мира» (те же поля, что использует картинка)
 export function unpack(o, prev) {
   const V = prev || { S: [] };
-  Object.assign(V, { t: o.t, ph: o.ph, pt: o.pt, night: o.n, loc: o.loc, money: o.m, strikes: o.sk, earned: o.e, target: o.tg, lost: o.lost, raid: o.rd ? { t: o.rd } : null, offer: o.of, votes: o.vo || {}, report: o.rp, flags: o.fl || {}, stVer: o.sv });
+  Object.assign(V, { t: o.t, ph: o.ph, pt: o.pt, night: o.n, loc: o.loc, money: o.m, strikes: o.sk, earned: o.e, target: o.tg, lost: o.lost, raid: o.rd ? { t: o.rd } : null, offer: o.of, votes: o.vo || {}, report: o.rp, flags: o.fl || {}, stVer: o.sv, voteT: o.vt || 0 });
   V.P = {}; for (const a of o.P) V.P[a[0]] = { id: a[0], name: a[1], c: a[2], x: a[3], z: a[4], yaw: a[5], hands: a[6] ? a[6].split("") : [], carryN: a[7], tips: a[8], ready: !!a[9], lv: { spd: a[10], lead: a[11], hands: a[12] }, holding: a[13] || null, carry: [] };
   V.C = o.C.map((a) => ({ id: a[0], type: TN[a[1]], x: a[2], z: a[3], yaw: a[4], st: CS[a[5]], mood: a[6], pat: a[7], mv: a[8] }));
   if (o.S) V.Smeta = Object.fromEntries(o.S.map((a) => [a[0], { k: a[1], girl: a[2] || null, as: a[3] || null }]));

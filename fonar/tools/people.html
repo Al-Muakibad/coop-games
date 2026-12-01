@@ -1,0 +1,15 @@
+<!doctype html><html><body style="margin:0;background:#2a1420"><canvas id="view" style="width:100vw;height:100vh;display:block"></canvas>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<script type="module">
+import { THREE, renderer, person, animPerson } from "../c3d.js";
+import { GIRLS, CLIENTS } from "../data.js";
+const sc = new THREE.Scene(); sc.background = new THREE.Color("#3a1a2a");
+sc.add(new THREE.HemisphereLight("#ffe0c8", "#3a1e2a", 1.3)); const d = new THREE.DirectionalLight("#fff", 1.2); d.position.set(3, 6, 5); sc.add(d);
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 100); cam.position.set(0, 2.2, 9); cam.lookAt(0, 1, 0);
+renderer.setSize(innerWidth, innerHeight, false);
+const ps = [];
+GIRLS.slice(0, 4).forEach((g, i) => { const p = person("girl", { dress: g.dress, hair: g.hair, style: g.style }); p.root.position.set(-2.4 + i * 1.1, 0, 0); sc.add(p.root); ps.push(p); });
+["sailor", "student", "rich", "vip"].forEach((t, i) => { const c = CLIENTS[t]; const p = person("man", { coat: c.coat, hat: c.hat, hatType: t === "sailor" ? "sailor" : t === "student" ? "cap" : "top", must: i % 2, fat: t === "rich" }); p.root.position.set(-1.7 + i * 1.1, 0, -1.6); sc.add(p.root); ps.push(p); });
+addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight, false); });
+let t = 0; (function f() { requestAnimationFrame(f); t += 0.016; ps.forEach((p, i) => animPerson(p, 0.016, 0, i < 4 ? "idle" : "idle")); renderer.render(sc, cam); })();
+</script></body></html>
