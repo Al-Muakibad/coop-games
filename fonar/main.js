@@ -1,8 +1,8 @@
 // «Красный фонарь» v2 — оболочка: одиночная игра / хозяин / гость, ввод, интерфейс, звук.
-import { renderer } from "./c3d.js?v=3";
-import { GIRL, TYPES, ART_BY } from "./data.js?v=3";
-import * as S from "./sim.js?v=3";
-import { createView, PCOL } from "./view.js?v=3";
+import { renderer } from "./c3d.js?v=4";
+import { GIRL, TYPES, ART_BY } from "./data.js?v=4";
+import * as S from "./sim.js?v=4";
+import { createView, PCOL } from "./view.js?v=4";
 
 const $ = (s) => document.querySelector(s);
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -132,6 +132,10 @@ canvas.addEventListener("pointerdown", (e) => { if (joyId !== null) return; joyI
 canvas.addEventListener("pointermove", (e) => { if (e.pointerId !== joyId) return; let dx = e.clientX - jx, dy = e.clientY - jy; const d = Math.hypot(dx, dy), R = 50; if (d > R) { dx = (dx / d) * R; dy = (dy / d) * R; } $("#joy").firstElementChild.style.transform = `translate(${dx}px,${dy}px)`; const k = Math.min(1, d / R), n = d > 4 ? 1 / d : 0; input.x = (e.clientX - jx) * n * k; input.z = (e.clientY - jy) * n * k; });
 function endJoy(e) { if (e.pointerId !== joyId) return; joyId = null; input.x = input.z = 0; $("#joy").style.display = "none"; }
 canvas.addEventListener("pointerup", endJoy); canvas.addEventListener("pointercancel", endJoy);
+// в обычном браузере (ссылка открылась не как мини-приложение) палец не должен двигать страницу
+document.addEventListener("touchmove", (e) => { if (!e.target.closest || !e.target.closest(".sheet,#mbox,#lobby")) e.preventDefault(); }, { passive: false });
+document.addEventListener("gesturestart", (e) => e.preventDefault());
+document.addEventListener("dblclick", (e) => e.preventDefault());
 const keys = {}; addEventListener("keydown", (e) => (keys[e.key.toLowerCase()] = 1)); addEventListener("keyup", (e) => (keys[e.key.toLowerCase()] = 0));
 
 /* ---------- кнопки ---------- */
