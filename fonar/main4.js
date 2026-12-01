@@ -1,10 +1,10 @@
 // «Красный фонарь» v3 — оболочка: игра, ввод, интерфейс, звук, кооп до 4 человек.
 // Подключение как в «Промысле»: хозяин держит комнату сразу на всех серверах встреч с одним кодом,
 // гость стучится во все разом — встречаются там, где доступно обоим.
-import { ART4, ITEM_IC } from "./data4.js?v=9";
-import * as S from "./sim4.js?v=9";
-import * as CI from "./city.js?v=9";
-import { createView, PCOL } from "./view4.js?v=9";
+import { ART4, ITEM_IC } from "./data4.js?v=10";
+import * as S from "./sim4.js?v=10";
+import * as CI from "./city.js?v=10";
+import { createView, PCOL } from "./view4.js?v=10";
 
 const $ = (s) => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
@@ -137,7 +137,7 @@ $("#menuBtn").onclick = () => modal(`<h2>Меню</h2>
   <button class="ghost" id="m-al">♥ Девушки и сцены</button><button class="ghost" id="m-dl">📋 Задания дня</button><button class="ghost" id="m-ds">🗺 Районы</button>${V && V.done && mode !== "guest" ? `<button class="gold" id="m-mv">🚚 Переезд в новый район</button>` : ""}
   <button class="ghost" id="m-how">❓ Как играть</button><button class="ghost" id="m-name">✏️ Имя: ${myName}</button>
   ${mode !== "guest" ? `<button class="ghost" id="m-cash">+💵 (тест)</button><button class="ghost" id="m-city">🏙 Открыть город (тест)</button><button class="ghost" id="m-reset" style="color:#ff8a7a">🗑 Начать заново</button>` : ""}
-  <div class="muted" style="text-align:center;margin-top:8px;font-size:11.5px"><a href="v1/" style="color:#c9a8b8">прототип 1</a> · версия 9</div><button class="ghost" data-close>Закрыть</button>`, (b) => {
+  <div class="muted" style="text-align:center;margin-top:8px;font-size:11.5px"><a href="v1/" style="color:#c9a8b8">прототип 1</a> · версия 10</div><button class="ghost" data-close>Закрыть</button>`, (b) => {
   const i = b.querySelector("#m-inv"); if (i) i.onclick = () => { closeModal(); invite(); };
   b.querySelector("#m-how").onclick = intro; b.querySelector("#m-al").onclick = album; b.querySelector("#m-dl").onclick = dailyBox; b.querySelector("#m-ds").onclick = districts; const mv = b.querySelector("#m-mv"); if (mv) mv.onclick = showDone;
   b.querySelector("#m-name").onclick = () => { const n = prompt("Имя в игре", myName); if (n && n.trim()) { myName = n.trim().slice(0, 14); localStorage.setItem("fonar_name", myName); if (G && G.P[me]) G.P[me].name = myName; } closeModal(); };
@@ -149,7 +149,7 @@ function intro() {
   modal(`<h2>Красный фонарь</h2>
   <p class="muted" style="text-align:center">Двигайся пальцем в любом месте экрана. Всё остальное происходит само, когда встаёшь в нужное место.</p>
   <div class="flow"><div><b>👥</b>встань к гостям у входа</div><s>→</s><div><b>🛏</b>отведи в номер</div><s>→</s><div><b>💵</b>забери деньги у номера</div></div>
-  <div class="flow"><div><b>🧺</b>номер грязный — возьми бельё в прачечной</div><s>→</s><div><b>⭕</b>встань на круг с ценой — купишь</div></div>
+  <div class="flow"><div><b>📣</b>гостей мало — выйди на улицу и стой у прохожих</div><div><b>🧺</b>номер грязный — возьми бельё в прачечной</div><s>→</s><div><b>⭕</b>встань на круг с ценой — купишь</div></div>
   <div class="flow"><div><b>👜</b>гардероб: сумка, туфли, обаяние — у всей банды</div><div><b>⭐</b>помощников и номера повышай на кругах под ними</div><div><b>♥</b>девушки растут с каждым гостем</div></div>
   <div class="mech">Жёлтая стрелка показывает, что делать дальше. Деньги общие на всю банду — покупать может любой. Зажгли «Красный фонарь» — переезд в новый район.</div>
   <button class="gold" data-close>Поехали</button>`, null, "intro");
@@ -166,6 +166,8 @@ function hookView() {
     if (e.k === "buy") { sfx("buy"); haptic("medium"); toast(buyText(e)); }
     if (e.k === "glv") { sfx("promo"); const g = S.girlsOf(V.d)[e.i]; toast(`♥ ${g.n} — уровень ${e.lv}!${e.lv === 3 || e.lv === 5 ? " Новый наряд." : ""} Открыта сцена ${S.sceneId(g, e.lv)}`); }
     if (e.k === "daily") { sfx("promo"); toast(`📋 Задание дня выполнено: +💵 ${view.fmt(e.rw)}`); }
+    if (e.k === "crowd") toast(e.t === "sailor" ? "⚓ По улице идёт толпа моряков — выйди и зазови!" : "🎓 По улице идут студенты — выйди и зазови!");
+    if (e.k === "lured") { sfx("ok", 0.4); haptic("light"); }
     if (e.k === "special") { const g = S.girlsOf(V.d)[e.r]; toast(`⭐ Пришёл особый гость — хочет к ${g ? g.n : ""}. Платит впятеро`); }
     if (e.k === "district") { closeModal(); toast(`🚚 Банда переехала: ${S.DISTRICTS[e.d].n}. Новое: ${S.DISTRICTS[e.d].news}`); }
     if (e.k === "clean") sfx("ok", 0.4);
@@ -234,7 +236,10 @@ function guideFor(V, P) {
   if (dirty.length && !hasL && V.st.laundry.stock > 0) return { ...Ly.st.laundry.zone, tip: "Номер грязный — возьми бельё в прачечной 🧺" };
   const waitReq = V.C.find((c) => c.st === "wait" && S.GUESTS[c.type].req && !free.some((r) => fit(r, c)));
   if (waitReq) { const miss = [...S.GUESTS[waitReq.type].req].find((it) => !open.some((r) => r.has.includes(it))); const z = miss && zoneOf(miss); if (z) return { ...z, tip: `В очереди ${S.GUESTS[waitReq.type].ic} ${S.GUESTS[waitReq.type].n} — отнеси в номер ${ITEM_IC[miss]}` }; }
-  if (free.length && V.C.some((c) => c.st === "wait")) return { x: S.QUEUE.zx, z: S.QUEUE.z, tip: "Встань к гостям у входа — они пойдут за тобой" };
+  const qn = V.C.filter((c) => c.st === "wait").length;
+  if (free.length && qn) return { x: S.QUEUE.zx, z: S.QUEUE.z, tip: "Встань к гостям у входа — они пойдут за тобой" };
+  if (P.z > 10.2) return { tip: "Стой рядом с прохожими — они заходят. Толпа моряков — шанс на пятерых сразу" };
+  if (qn < 3) return { x: S.STREET.zone.x, z: S.STREET.zone.z, tip: "Гостей мало — выйди на улицу и зазывай прохожих 📣" };
   if (cash.length) return { ...rz(nearest(cash)), tip: "Забери деньги у номера 💵" };
   const p0 = pads.find((o) => o.p.kind === "step"); if (p0) return { x: p0.p.x, z: p0.p.z, tip: `Копим на «${p0.p.n}»: ещё 💵 ${view.fmt(Math.max(0, Math.ceil(p0.left - V.money)))}` };
   return { tip: "" };

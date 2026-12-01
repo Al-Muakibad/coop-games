@@ -1,8 +1,8 @@
 // «Красный фонарь» v8 — картинка. Чистый стиль как в «Промысле». Зал строится по раскладке района (sim4.layout),
 // при переезде в новый район пересобирается. Цены — табличками над кругами, их ничто не закрывает.
-import { THREE, renderer, resize, mat, person, animPerson, label, coinMesh, bottle, canvasTex, cobbleTex, clamp, lerp, angLerp, rnd, setClean } from "./c3d.js?v=9";
-import { STATIONS, GUESTS, HELPERS, girlsOf, GIRL_XP } from "./data4.js?v=9";
-import { layout, padsOf, FRONT_Z, ZONE_R, ZONE_DX, QUEUE, DOOR, PAD_R, girlLv } from "./sim4.js?v=9";
+import { THREE, renderer, resize, mat, person, animPerson, label, coinMesh, bottle, canvasTex, cobbleTex, clamp, lerp, angLerp, rnd, setClean } from "./c3d.js?v=10";
+import { STATIONS, GUESTS, HELPERS, girlsOf, GIRL_XP } from "./data4.js?v=10";
+import { layout, padsOf, FRONT_Z, ZONE_R, ZONE_DX, QUEUE, DOOR, PAD_R, girlLv, STREET, lureOf } from "./sim4.js?v=10";
 
 setClean(true);
 export const PCOL = ["#e8344c", "#3aa0e8", "#4ec26a", "#f2b01e"];
@@ -84,6 +84,9 @@ export function createView() {
     // очередь
     add(flat(new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.7), BASIC({ map: floorTex("👥", "ГОСТИ", { bg: "rgba(255,120,180,.22)", stroke: "#ff9ccc" }) })))).position.set(QUEUE.zx, 0.03, QUEUE.z);
     for (let i = 0; i < 6; i++) { const p = new THREE.Group(); p.add(M(cyl(0.05, 0.09, 0.9, 10), "#e0b040", 0, 0.45, 0, { std: true, m: 0.6, r: 0.3 })); p.add(M(new THREE.SphereGeometry(0.08, 10, 8), "#e0b040", 0, 0.92, 0)); p.position.set(QUEUE.zx + 1.5 + i * 0.95, 0, QUEUE.z - 0.6); add(p); if (i) add(M(box(0.95, 0.05, 0.05), "#b0102a", QUEUE.zx + 1.5 + (i - 0.5) * 0.95, 0.75, QUEUE.z - 0.6)); }
+    // улица: где зазывать прохожих
+    const sz = add(flat(new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.3), BASIC({ map: canvasTex(512, 256, (g, w, h) => { g.fillStyle = "rgba(255,211,77,.18)"; g.strokeStyle = "#ffd34d"; g.lineWidth = 10; g.setLineDash([26, 16]); g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 50); g.fill(); g.stroke(); g.textAlign = "center"; g.textBaseline = "middle"; g.font = `86px ${EMO}`; g.fillText("📣", w / 2, 92); g.font = "900 40px Rubik, sans-serif"; g.fillStyle = "#fff"; g.fillText("ЗАЗЫВАЙ ПРОХОЖИХ", w / 2, 190); }) }))));
+    sz.position.set(STREET.zone.x, 0.02, STREET.zone.z);
     // номера
     const girls = girlsOf(d);
     L.roomX.forEach((x, i) => {
@@ -170,7 +173,8 @@ export function createView() {
   const fmt = (v) => (v >= 1e6 ? (v / 1e6).toFixed(1).replace(".0", "") + "М" : v >= 1e4 ? Math.round(v / 1e3) + "К" : String(v));
 
   /* ---------- люди ---------- */
-  const PM = {}, CM = {}, HM = {};
+  const PM = {}, CM = {}, HM = {}, WM = {};
+  const lureRing = flat(new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 48), BASIC({ color: "#ffd34d", opacity: 0.5 }))); lureRing.visible = false;
   function stackOn(o, list, x, z, yaw) {
     const key = list.join("");
     if (key !== o.sk) { if (key.length > (o.sk || "").length) o.squash = 1; o.sk = key; (o.items || []).forEach((m) => scene.remove(m)); o.items = list.map((k) => { const m = item(k); scene.add(m); return m; }); }
@@ -208,7 +212,7 @@ export function createView() {
 
   const gArrow = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.7, 4), mat("#ffd34d", { std: true, e: "#806000", ei: 0.8 })); gArrow.rotation.x = Math.PI; scene.add(gArrow);
   const footArrow = flat(new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0.55), new THREE.Vector2(0.32, 0), new THREE.Vector2(0.12, 0), new THREE.Vector2(0.12, -0.3), new THREE.Vector2(-0.12, -0.3), new THREE.Vector2(-0.12, 0), new THREE.Vector2(-0.32, 0)])), BASIC({ color: "#ffd34d", opacity: 0.95, side: THREE.DoubleSide })));
-  scene.add(footArrow);
+  scene.add(footArrow); scene.add(lureRing);
 
   function plateTex(gd, lv, rlv) {
     return canvasTex(512, 128, (c, w, h) => { c.fillStyle = "#3a0a16"; c.beginPath(); c.roundRect(4, 4, w - 8, h - 8, 30); c.fill(); c.strokeStyle = "#e0b040"; c.lineWidth = 6; c.stroke(); c.textAlign = "center"; c.textBaseline = "middle"; c.font = "900 50px Rubik, sans-serif"; c.fillStyle = "#ff8fb0"; c.fillText("♥ " + gd.n + " · ур." + lv, w / 2, 44); c.font = "34px sans-serif"; c.fillStyle = "#ffd34d"; c.fillText("★".repeat(rlv) + "☆".repeat(5 - rlv), w / 2, 94); });
@@ -218,7 +222,7 @@ export function createView() {
   const handlers = {};
   const camT = { x: 0, z: 4 };
   function draw(V, me, dt, gd) {
-    if (V.d !== curD) { build(V.d); for (const id in pads) { scene.remove(pads[id].g); delete pads[id]; } for (const id in HM) { scene.remove(HM[id].P.root); HM[id].items.forEach((m) => scene.remove(m)); delete HM[id]; } for (const id in CM) { scene.remove(CM[id].P.root); delete CM[id]; } }
+    if (V.d !== curD) { build(V.d); for (const id in pads) { scene.remove(pads[id].g); delete pads[id]; } for (const id in HM) { scene.remove(HM[id].P.root); HM[id].items.forEach((m) => scene.remove(m)); delete HM[id]; } for (const id in CM) { scene.remove(CM[id].P.root); delete CM[id]; } for (const id in WM) { scene.remove(WM[id].P.root); delete WM[id]; } }
     const now = performance.now(), ease = (r) => 1 - Math.exp(-dt * r), meP = V.P[me], L = W.L;
     // номера
     for (const o of W.rooms) {
@@ -268,7 +272,7 @@ export function createView() {
       o.mv = lerp(o.mv, Math.hypot(o.x - ox, o.z - oz) / Math.max(dt, 0.001), 0.3);
       o.squash = Math.max(0, o.squash - dt * 4); const sq = Math.sin(o.squash * Math.PI) * 0.15;
       o.P.root.position.set(o.x, 0, o.z); o.P.root.rotation.y = o.yaw; o.P.root.scale.set(1 + sq, 1 - sq, 1 + sq);
-      animPerson(o.P, dt, o.mv / 5, p.stack.length ? "carry" : "idle");
+      animPerson(o.P, dt, o.mv / 5, p.stack.length ? "carry" : p.z > 10.2 && o.mv < 0.5 ? "wave" : "idle");
       o.ring.position.set(o.x, 0.03, o.z);
       stackOn(o, p.stack, o.x, o.z, o.yaw);
     }
@@ -299,6 +303,19 @@ export function createView() {
     }
     for (const id in CM) if (!cs.has(+id)) { scene.remove(CM[id].P.root); delete CM[id]; }
 
+    // прохожие на улице
+    const ws = new Set();
+    for (const w of V.walk || []) {
+      ws.add(w.id); let o = WM[w.id]; if (!o) { o = WM[w.id] = clientMesh({ id: w.id, type: w.type, wr: -1 }, V); o.x = w.x; o.z = w.z; o.lb = new THREE.Group(); o.lb.position.y = 2.95; o.P.root.add(o.lb); const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.14), BASIC({ color: "#2a0a12", opacity: 0.85, depthTest: false })); bg.renderOrder = 15; o.lb.add(bg); o.lf = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.1), BASIC({ color: "#ffd34d", depthTest: false })); o.lf.renderOrder = 16; o.lf.position.z = 0.01; o.lb.add(o.lf); }
+      const k = ease(10); o.x = lerp(o.x, w.x, k); o.z = lerp(o.z, w.z, k);
+      const yaw = w.lure > 0.02 && meP ? Math.atan2(meP.x - o.x, meP.z - o.z) : (w.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+      o.yaw = angLerp(o.yaw, yaw, ease(8)); o.P.root.position.set(o.x, 0, o.z); o.P.root.rotation.y = o.yaw;
+      animPerson(o.P, dt, w.lure > 0.02 ? 0 : 0.5, w.lure > 0.5 ? "wave" : "idle");
+      o.lb.visible = w.lure > 0.02; o.lb.rotation.y = -o.yaw; o.lf.scale.x = Math.max(0.02, w.lure); o.lf.position.x = -0.38 * (1 - w.lure);
+    }
+    for (const id in WM) if (!ws.has(+id)) { scene.remove(WM[id].P.root); delete WM[id]; }
+    if (meP && PM[me]) { const R = lureOf(V); lureRing.visible = meP.z > 10.2; if (lureRing.visible) { lureRing.position.set(PM[me].x, 0.03, PM[me].z); lureRing.scale.setScalar(R); lureRing.material.opacity = 0.35 + Math.sin(now / 200) * 0.15; } }
+
     // события
     for (const e of V.ev) {
       if (e.i <= lastEv) continue; lastEv = e.i;
@@ -307,6 +324,7 @@ export function createView() {
       if (e.k === "pay") { floatText("+" + fmt(e.v), rx(e.i), 2.6, FRONT_Z - 0.5, e.big ? "#ffd34d" : "#7ed957", e.big); if (e.big) burst(rx(e.i), FRONT_Z, ["#ffd34d", "#fff"], 20, 1.5); }
       if (e.k === "cash") { const who = e.to2, from = { x: rx(e.i) + 0.85, z: FRONT_Z }; for (let i = 0; i < 4; i++) fly("c", from, () => { const o = PM[who] || HM[who]; return o ? { x: o.x, z: o.z } : from; }, i * 0.06); }
       if (e.k === "clean") { burst(rx(e.i), FRONT_Z - 0.5, ["#ffffff", "#bfe8ff"], 14, 0.9); floatText("✨", rx(e.i), 2.2, FRONT_Z - 0.5, "#fff"); }
+      if (e.k === "lured") { burst(e.x, e.z, ["#ffd34d", "#ff8fc7", "#fff"], 14, 1.6); floatText("🙋", e.x, 2.6, e.z, "#ffd34d"); }
       if (e.k === "put") burst(rx(e.i) + 0.9, -0.9, ["#ffd34d", "#fff"], 10, 0.8);
       if (e.k === "buy") burst(e.x, e.z, ["#ff6a8a", "#ffd34d", "#fff", "#7ed957"], 30, 0.6);
       if (e.k === "glv") { floatText("⬆ ур." + e.lv, rx(e.i), 3.2, -1.2, "#ff8fc7", true); }
@@ -331,7 +349,7 @@ export function createView() {
       if (f.t <= 0) { scene.remove(f.m); fx.splice(i, 1); }
     }
     W.neon.material.opacity = Math.random() < 0.012 ? 0.35 : 1;
-    if (meP && PM[me]) { camT.x = lerp(camT.x, clamp(PM[me].x, L.x0 + 4, L.x1 - 4), ease(5)); camT.z = lerp(camT.z, clamp(PM[me].z - 1.6, -1.2, 4.6), ease(5)); }
+    if (meP && PM[me]) { camT.x = lerp(camT.x, clamp(PM[me].x, L.x0 + 4, L.x1 - 4), ease(5)); camT.z = lerp(camT.z, clamp(PM[me].z - 1.6, -1.2, 9.6), ease(5)); }
     const a = window.innerWidth / window.innerHeight, vf = cam.fov * Math.PI / 180;
     const dist = clamp(a < 1 ? 5.6 / (Math.tan(vf / 2) * a) : 7.0 / Math.tan(vf / 2), 13, 34), pitch = 0.98;
     cam.position.set(camT.x, Math.sin(pitch) * dist, camT.z + Math.cos(pitch) * dist); cam.lookAt(camT.x, 0, camT.z);

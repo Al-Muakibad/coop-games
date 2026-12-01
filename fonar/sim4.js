@@ -1,14 +1,16 @@
 // «Красный фонарь» v8 — логика мира (без графики). Как «Промысел»: всё на своих местах, покупки на площадках.
 // Глубина: районы (5), многоуровневый гардероб и персонал, уровни номеров и помощников, девушки растут, задания дня.
 // Считает только хозяин; гости получают снимок (snapshot → unpack) и сами двигают только себя.
-import { STATIONS, GUESTS, DISTRICTS, HELPERS, RUNNER_OF, WARD, CREW, ROOM_LV, HELPER_LV, GIRL_XP, girlsOf, sceneId, DAILY } from "./data4.js?v=9";
-import { cityInit, addHouse, cityStep, cityOp, cityPack, cityInc, cityOffline } from "./city.js?v=9";
+import { STATIONS, GUESTS, DISTRICTS, HELPERS, RUNNER_OF, WARD, CREW, ROOM_LV, HELPER_LV, GIRL_XP, girlsOf, sceneId, DAILY } from "./data4.js?v=10";
+import { cityInit, addHouse, cityStep, cityOp, cityPack, cityInc, cityOffline } from "./city.js?v=10";
 
 export const CUST = [1, 1.6, 2.1, 2.6];        // поток гостей от числа игроков
 export const COSTM = [1, 1.2, 1.35, 1.5];       // цены от числа игроков
 export const SLOT = 3.8, ROOM_Z = -2.7, FRONT_Z = 0.75, ZONE_R = 1.15, ZONE_DX = 0.25, PAD_R = 0.95;
 export const QUEUE = { x: 0, z: 6.0, r: 1.35, zx: 1.0 };
 export const DOOR = { x: 0, z: 9.4 };
+// улица: тут ходят прохожие; встань рядом — и зазывай. Зона-подсказка на тротуаре у входа
+export const STREET = { z: 12.6, zone: { x: 0, z: 11.4, r: 2.2 }, lure: 2.6 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const hyp = Math.hypot;
 const rnd = (s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -24,7 +26,7 @@ export function layout(d) {
   const st = {}; for (const s of slots) if (s.k !== "room") st[s.k] = { x: s.x, zone: { x: s.x, z: 1.0, r: 1.1 } };
   const half = (n * SLOT) / 2;
   const L = { d, D, slots, roomX, st, x0: -half + 0.6, x1: half - 0.6, half,
-    ward: Object.keys(WARD).map((k, i) => ({ k, x: -2.6 - 2.3 * i, z: 4.8 })),
+    ward: Object.keys(WARD).map((k, i) => (WARD[k].street ? { k, x: -3.8, z: 11.2 } : { k, x: -2.6 - 2.3 * i, z: 4.8 })),
     crew: Object.keys(CREW).map((k, i) => ({ k, x: 5.2 + 2.3 * i, z: 4.8 })),
     adv: { x: 3.4, z: 7.6 }, light: { x: -8.6, z: 7.3 },
   };
@@ -80,7 +82,7 @@ export function padsOf(W) {
   const L = layout(W.d), out = [];
   let shown = 0;
   for (const s of stepsOf(W.d)) { if (W.got[s.id]) continue; out.push({ key: s.id, kind: "step", s, x: s.x, z: s.z, cost: r5(s.cost * cm(W)), ic: s.ic, n: s.n }); if (++shown >= 2) break; }
-  for (const w of L.ward) { const lv = W.ward[w.k], mx = wardMax(w.k, W.d); if (lv >= mx) continue; out.push({ key: "w_" + w.k, kind: "ward", u: w.k, x: w.x, z: w.z, cost: r5(lvCost(WARD[w.k], lv) * cm(W)), ic: WARD[w.k].ic, n: WARD[w.k].n, lv, mx }); }
+  for (const w of L.ward) { const lv = W.ward[w.k] || 0, mx = wardMax(w.k, W.d); if (lv >= mx) continue; out.push({ key: "w_" + w.k, kind: "ward", u: w.k, x: w.x, z: w.z, cost: r5(lvCost(WARD[w.k], lv) * cm(W)), ic: WARD[w.k].ic, n: WARD[w.k].n, lv, mx }); }
   if (W.H.length) for (const c of L.crew) { const lv = W.crew[c.k], mx = crewMax(c.k, W.d); if (lv >= mx) continue; out.push({ key: "c_" + c.k, kind: "crew", u: c.k, x: c.x, z: c.z, cost: r5(lvCost(CREW[c.k], lv) * cm(W)), ic: CREW[c.k].ic, n: CREW[c.k].n, lv, mx }); }
   W.rooms.forEach((r) => { if (!r.open || r.lvl >= ROOM_LV.max) return; out.push({ key: "r_" + r.i, kind: "room", i: r.i, x: L.roomX[r.i] - 0.85, z: -0.95, cost: r5(roomCost(W.d, r.i) * ROOM_LV.k[r.lvl - 1] * cm(W)), ic: "🎀", n: "Ремонт", lv: r.lvl, mx: ROOM_LV.max }); });
   W.H.forEach((h) => { if (h.lv >= HELPER_LV.max) return; const s = stepsOf(W.d).find((q) => q.id === h.sid); const base = s ? s.cost : 100; out.push({ key: "hl_" + h.id, kind: "helper", hid: h.id, x: h.hx, z: h.hz, cost: r5(base * HELPER_LV.base * Math.pow(HELPER_LV.mult, h.lv - 1) * cm(W)), ic: HELPERS[h.k].ic, n: HELPERS[h.k].n, lv: h.lv, mx: HELPER_LV.max }); });
@@ -96,13 +98,14 @@ export function newGame(seed = (Math.random() * 1e9) | 0) {
 }
 function setupDistrict(G, d) {
   const L = layout(d), girls = girlsOf(d);
-  Object.assign(G, { d, got: {}, paid: {}, done: false, C: [], H: [], earned: 0, served: 0, lost: 0, spawnT: 1.5, specT: 50 });
+  Object.assign(G, { d, got: {}, paid: {}, done: false, C: [], H: [], walk: [], walkT: 0, crowdT: 40, earned: 0, served: 0, lost: 0, spawnT: 1.5, specT: 50 });
   G.rooms = L.roomX.map((x, i) => ({ i, open: i === 0, st: "idle", t: 0, dur: 0, cl: null, cash: 0, has: "", lvl: 1, xp: 0, girl: girls[i].id, resv: null }));
   G.st = {}; for (const k in L.st) G.st[k] = { stock: k === "laundry" ? 3 : 0, t: 0, open: k === "laundry" };
   for (const p of Object.values(G.P)) { p.x = -0.8 + p.c * 0.6; p.z = 4.6; p.stack = []; p.lead = []; }
 }
 export function nextDistrict(G) { if (G.d >= DISTRICTS.length - 1) return false; setupDistrict(G, G.d + 1); G.money = Math.round(perksOf(G).start * 3 * 60 * cityInc(G.city)); ev(G, "district", { d: G.d }); return true; }
 export { cityOp, cityOffline, cityInit, addHouse };
+export const __t = 1;
 export function ev(G, k, o = {}) { G.ev.push({ i: ++G.evId, k, ...o }); if (G.ev.length > 40) G.ev.splice(0, G.ev.length - 40); }
 export function addPlayer(G, id, name) {
   if (G.P[id]) { G.P[id].name = name || G.P[id].name; return G.P[id]; }
@@ -139,7 +142,10 @@ function daily(G, id, v = 1) {
 /* ---------- столкновения: в открытый номер можно зайти на пару шагов (там площадка ремонта) ---------- */
 export function collide(W, o) {
   const L = layout(W.d);
-  o.x = clamp(o.x, L.x0, L.x1); o.z = clamp(o.z, -1.5, 8.3);
+  o.x = clamp(o.x, L.x0, L.x1); o.z = clamp(o.z, -1.5, 13.4);
+  // стена с дверью на z≈9.25: пройти можно только в дверной проём
+  if (o.z > 8.3 && o.z < 10.2 && Math.abs(o.x) > 1.15) o.z = o.pz != null && o.pz >= 10.2 ? 10.2 : 8.3;
+  o.pz = o.z;
   if (o.z < -0.35) { const r = W.rooms.find((r) => r.open && Math.abs(o.x - L.roomX[r.i]) < 1.25); if (!r) o.z = -0.35; }
 }
 
@@ -154,7 +160,7 @@ function buyPad(G, pd) {
     if (s.k === "hire") { const hm = homeOf(L, s.h, s.hn); G.H.push({ id: G.nid++, k: s.h, it: HELPERS[s.h].it || null, sid: s.id, hx: hm.x, hz: hm.z, x: hm.x, z: hm.z, yaw: 0, stack: [], lead: [], act: 0, tg: null, mv: 0, lv: 1 + perksOf(G).staff }); }
     if (s.k === "light") { G.done = true; const first = !G.city || !G.city.houses.length; addHouse(G, G.d); ev(G, "done", { d: G.d, first }); }
   }
-  if (pd.kind === "ward") G.ward[pd.u]++;
+  if (pd.kind === "ward") G.ward[pd.u] = (G.ward[pd.u] || 0) + 1;
   if (pd.kind === "crew") G.crew[pd.u]++;
   if (pd.kind === "room") G.rooms[pd.i].lvl++;
   if (pd.kind === "helper") { const h = G.H.find((q) => q.id === pd.hid); if (h) h.lv++; }
@@ -165,6 +171,7 @@ export const capOf = (W) => 3 + W.ward.bag;
 export const leadOf = (W) => 2 + W.ward.charm;
 export const speedOf = (W) => 5 * (1 + 0.075 * W.ward.shoes);
 export const reachOf = (W) => 0.55 * W.ward.reach;
+export const lureOf = (W) => STREET.lure + 0.8 * (W.ward.voice || 0);
 export const helperCap = (W, h) => 2 + W.crew.crewCap + (h.lv - 1);
 const helperSpd = (G, h) => 3.4 * (1 + 0.08 * G.crew.crewSpd + 0.1 * (h.lv - 1));
 export const girlLv = (xp) => { let l = 1; for (let i = 1; i < GIRL_XP.length; i++) if (xp >= GIRL_XP[i]) l = i + 1; return l; };
@@ -180,7 +187,7 @@ export function step(G, dt, inputs) {
   }
   for (const k in G.st) { const s = G.st[k], S = STATIONS[k]; if (!s.open || s.stock >= S.max) continue; s.t += dt; if (s.t >= S.t) { s.t = 0; s.stock++; } }
   G.spawnT -= dt;
-  if (G.spawnT <= 0) { G.spawnT = ((4.6 / (1 + 0.35 * advLv(G))) / CUST[nP(G) - 1]) * (0.8 + G.R() * 0.4); spawn(G); }
+  if (G.spawnT <= 0) { G.spawnT = ((5.4 / (1 + 0.35 * advLv(G))) / CUST[nP(G) - 1]) * (0.8 + G.R() * 0.4); spawn(G); }
   G.specT -= dt;
   if (G.specT <= 0) { G.specT = 70 + G.R() * 40; const open = G.rooms.filter((r) => r.open); if (open.length >= 2 && !G.C.some((c) => c.type === "special" && c.st !== "leave")) { const r = open[Math.floor(G.R() * open.length)]; spawn(G, "special", r.i); } }
   for (const pd of padsOf(G)) {
@@ -194,6 +201,7 @@ export function step(G, dt, inputs) {
   for (const h of G.H) { helperAI(G, h, dt); agent(G, h, dt, false); }
   for (const r of G.rooms) stepRoom(G, r, dt);
   for (const c of G.C) stepClient(G, c, dt);
+  stepStreet(G, dt);
   G.C = G.C.filter((c) => c.st !== "gone");
   let qi = 0; for (const c of G.C) if (c.st === "wait" || c.st === "arrive") { c.tx = QUEUE.zx + 1.8 + 0.62 * (qi % 7); c.tz = QUEUE.z + (qi >= 7 ? 0.7 : 0); qi++; }
 }
@@ -205,11 +213,31 @@ function spawn(G, force, wr) {
   G.C.push({ id: G.nid++, type, wr: wr ?? -1, x: DOOR.x + (G.R() - 0.5), z: DOOR.z + 2, st: "arrive", tx: QUEUE.x, tz: QUEUE.z, pat: type === "special" ? 70 : 45, leader: null, room: null, mood: 0, yaw: Math.PI, mv: 0 });
   if (type === "special") ev(G, "special", { r: wr });
 }
+// прохожие: идут по улице мимо; рядом с игроком «загораются» и заходят. Иногда идёт толпа
+function walkerType(G) { let type = ["sailor", "student", "rich"][Math.floor(G.R() * 3)]; const sp = DISTRICTS[G.d].guests.filter((g) => [...GUESTS[g].req].every((it) => hasStation(G, it))); if (sp.length && G.R() < 0.25) type = sp[Math.floor(G.R() * sp.length)]; return type; }
+function stepStreet(G, dt) {
+  const L = layout(G.d), edge = L.half + 6;
+  if (!G.walk) G.walk = [];
+  G.walkT -= dt; G.crowdT -= dt;
+  const add = (type, x, dir) => G.walk.push({ id: G.nid++, type, x, z: STREET.z + (G.R() - 0.5) * 0.9, dir, sp: 1.5 + G.R() * 0.6, lure: 0 });
+  if (G.walkT <= 0 && G.walk.length < 14) { G.walkT = (1.1 + G.R() * 1.1) / Math.sqrt(CUST[nP(G) - 1]); const dir = G.R() < 0.5 ? 1 : -1; add(walkerType(G), -dir * edge, dir); }
+  if (G.crowdT <= 0) { G.crowdT = 45 + G.R() * 40; const dir = G.R() < 0.5 ? 1 : -1, t = G.R() < 0.5 ? "sailor" : "student"; for (let i = 0; i < 5; i++) add(t, -dir * (edge + i * 0.9), dir); ev(G, "crowd", { t }); }
+  const queueN = G.C.filter((c) => c.st === "wait" || c.st === "arrive" || c.st === "door").length, full = queueN >= 10;
+  const ps = Object.values(G.P).filter((p) => p.z > 10.2), R = lureOf(G);
+  for (const w of G.walk) {
+    const near = !full && ps.some((p) => hyp(p.x - w.x, p.z - w.z) < R);
+    if (near) w.lure += dt * (1.6 + 0.4 * (G.ward.voice || 0)); else { w.lure = Math.max(0, w.lure - dt * 0.8); w.x += w.dir * w.sp * dt; }
+    if (w.lure >= 1) { w.gone = true; G.C.push({ id: w.id, type: w.type, wr: -1, x: w.x, z: w.z, st: "door", tx: DOOR.x, tz: DOOR.z + 1, pat: 45, leader: null, room: null, mood: 0, yaw: 0, mv: 0, lured: 1 }); daily(G, "lure"); ev(G, "lured", { x: w.x, z: w.z }); }
+    if (Math.abs(w.x) > edge + 5) w.gone = true;
+  }
+  G.walk = G.walk.filter((w) => !w.gone);
+}
 function lostOne(G, c) { G.lost++; c.st = "leave"; c.mood = -1; c.leader = null; ev(G, "lost", { x: c.x, z: c.z }); }
 function stepClient(G, c, dt) {
   const L = layout(G.d);
   let tx = c.tx, tz = c.tz, sp = 2.8;
   if (c.st === "wait") { c.pat -= dt; if (c.pat <= 0) lostOne(G, c); }
+  if (c.st === "door") { tx = DOOR.x; tz = DOOR.z + 1; sp = 3.4; }
   if (c.st === "follow") {
     const Ld = G.P[c.leader] || G.H.find((h) => h.id === c.leader); if (!Ld) { c.st = "wait"; c.leader = null; return; }
     const k = Ld.lead.indexOf(c.id); tx = Ld.x - Math.sin(Ld.yaw) * (0.8 + 0.65 * k); tz = Ld.z - Math.cos(Ld.yaw) * (0.8 + 0.65 * k); sp = 6.5;
@@ -221,6 +249,7 @@ function stepClient(G, c, dt) {
   if (d > 0.02) { c.x += (dx / d) * st; c.z += (dz / d) * st; if (d > 0.1) c.yaw = Math.atan2(dx, dz); }
   c.mv = d > 0.08 ? sp : 0;
   if (c.st === "arrive" && d < 0.1) c.st = "wait";
+  if (c.st === "door" && d < 0.3) { c.st = "arrive"; c.tx = QUEUE.x; c.tz = QUEUE.z; }
   if (c.st === "toRoom" && d < 0.15) { const r = G.rooms[c.room]; r.st = "busy"; r.t = 0; r.dur = 5.2 * (1 - 0.08 * (r.lvl - 1)) * (GUESTS[c.type].req ? 1.25 : 1); r.cl = c.id; r.resv = null; c.st = "busy"; }
   if (c.st === "leave" && d < 0.3) c.st = "gone";
 }
@@ -231,7 +260,7 @@ function stepRoom(G, r, dt) {
   const c = G.C.find((k) => k.id === r.cl), gt = GUESTS[c ? c.type : "sailor"], glv = girlLv(r.xp);
   r.st = "dirty"; r.cl = null;
   for (const it of gt.req) r.has = r.has.replace(it, "");
-  const pay = Math.round(14 * DISTRICTS[G.d].mult * (1 + 0.25 * (r.lvl - 1)) * (1 + 0.12 * (glv - 1)) * gt.k * (1 + 0.1 * perksOf(G).fame));
+  const pay = Math.round(14 * DISTRICTS[G.d].mult * (1 + 0.25 * (r.lvl - 1)) * (1 + 0.12 * (glv - 1)) * gt.k * (1 + 0.1 * perksOf(G).fame) * (c && c.lured ? 1.2 : 1));
   r.cash += pay; G.earned += pay; G.total += pay; G.served++;
   daily(G, "serve"); daily(G, "earn", pay); if (gt.req) daily(G, "req"); if (c && c.type === "special") daily(G, "special");
   r.xp += c && c.type === "special" ? 3 : 1; const after = girlLv(r.xp);
@@ -303,7 +332,7 @@ function helperAI(G, h, dt) {
 
 /* ---------- снимок для гостей ---------- */
 const r2 = (v) => Math.round(v * 100) / 100;
-export const CT = Object.keys(GUESTS), CS = ["arrive", "wait", "follow", "toRoom", "busy", "leave", "gone"], RS = ["idle", "resv", "busy", "dirty"], HK = Object.keys(HELPERS);
+export const CT = Object.keys(GUESTS), CS = ["arrive", "wait", "follow", "toRoom", "busy", "leave", "gone", "door"], RS = ["idle", "resv", "busy", "dirty"], HK = Object.keys(HELPERS);
 export function snapshot(G) {
   return {
     t: r2(G.t), d: G.d, m: Math.floor(G.money), e: G.earned, sv: G.served, lo: G.lost, tt: G.total, g: stepsOf(G.d).map((s) => (G.got[s.id] ? 1 : 0)).join(""), pd: Object.fromEntries(Object.entries(G.paid).map(([k, v]) => [k, Math.round(v)])),
@@ -313,6 +342,7 @@ export function snapshot(G) {
     H: G.H.map((h) => [h.id, HK.indexOf(h.k), r2(h.x), r2(h.z), r2(h.yaw), h.stack.join(""), h.lead.length, h.mv ? 1 : 0, h.lv, h.hx, h.hz, h.sid]),
     P: Object.values(G.P).map((p) => [p.id, p.name, p.c, r2(p.x), r2(p.z), r2(p.yaw), p.stack.join(""), p.lead.length, p.lead.map((id) => { const c = G.C.find((k) => k.id === id); return c ? CT.indexOf(c.type) + ":" + c.wr : ""; }).join(",")]),
     dl: G.daily ? G.daily.tasks.map((t) => [t.id, t.goal, Math.floor(t.prog), t.done ? 1 : 0]) : [], al: Object.keys(G.album).length,
+    wk: (G.walk || []).map((w) => [w.id, CT.indexOf(w.type), r2(w.x), r2(w.z), w.dir, Math.round(w.lure * 100) / 100]),
     ct: cityPack(G), ev: G.ev.slice(-20), n: nP(G),
   };
 }
@@ -325,6 +355,7 @@ export function unpack(o, prev) {
   V.C = o.C.map((a) => ({ id: a[0], type: CT[a[1]], x: a[2], z: a[3], yaw: a[4], st: CS[a[5]], mood: a[6], pat: a[7], mv: a[8], wr: a[9] }));
   V.H = o.H.map((a) => ({ id: a[0], k: HK[a[1]], x: a[2], z: a[3], yaw: a[4], stack: a[5] ? a[5].split("") : [], leadN: a[6], mv: a[7], lv: a[8], hx: a[9], hz: a[10], sid: a[11] }));
   V.P = {}; for (const a of o.P) V.P[a[0]] = { id: a[0], name: a[1], c: a[2], x: a[3], z: a[4], yaw: a[5], stack: a[6] ? a[6].split("") : [], leadN: a[7], lead: a[8] ? a[8].split(",").map((s) => { const [t, w] = s.split(":"); return { type: CT[+t], wr: +w }; }) : [] };
+  V.walk = (o.wk || []).map((a) => ({ id: a[0], type: CT[a[1]], x: a[2], z: a[3], dir: a[4], lure: a[5] }));
   V.city = o.ct || null; V.daily = o.dl || []; V.ev = o.ev || [];
   return V;
 }
