@@ -1,8 +1,8 @@
 // «Красный фонарь» v2 — картинка. Рисует «вид мира» (V) — одинаковый у хозяина и гостей.
 // Стиль: мультяшный свет + обводка, тёплый интерьер 1920-х, плашки состояния над мебелью.
-import { THREE, renderer, resize, mat, person, animPerson, label, ring, coinMesh, bottle, brickTex, canvasTex, cobbleTex, clamp, lerp, angLerp, rnd, GLOW, outline } from "./c3d.js?v=5";
-import { GIRL, CLIENTS, TYPES } from "./data.js?v=5";
-import { ST, QUEUE, PADS, front, placeSpot, canPlace, grabbable } from "./sim.js?v=5";
+import { THREE, renderer, resize, mat, person, animPerson, label, ring, coinMesh, bottle, brickTex, canvasTex, cobbleTex, clamp, lerp, angLerp, rnd, GLOW, outline } from "./c3d.js?v=6";
+import { GIRL, CLIENTS, TYPES } from "./data.js?v=6";
+import { ST, QUEUE, PADS, front, placeSpot, canPlace, grabbable } from "./sim.js?v=6";
 
 export const PCOL = ["#e8344c", "#3aa0e8", "#4ec26a", "#f2b01e"];
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);

@@ -1,8 +1,8 @@
 // «Красный фонарь» v2 — оболочка: одиночная игра / хозяин / гость, ввод, интерфейс, звук.
-import { renderer } from "./c3d.js?v=5";
-import { GIRL, TYPES, ART_BY } from "./data.js?v=5";
-import * as S from "./sim.js?v=5";
-import { createView, PCOL } from "./view.js?v=5";
+import { renderer } from "./c3d.js?v=6";
+import { GIRL, TYPES, ART_BY } from "./data.js?v=6";
+import * as S from "./sim.js?v=6";
+import { createView, PCOL } from "./view.js?v=6";
 
 const $ = (s) => document.querySelector(s);
 const tg = window.Telegram && window.Telegram.WebApp;

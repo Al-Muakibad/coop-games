@@ -107,6 +107,13 @@
   .mech.warn { background: rgba(255,80,80,.1); border-color: rgba(255,120,120,.4); color: #ffb0a8; }
   .flow { display: flex; align-items: stretch; gap: 4px; margin: 8px 0 12px; } .flow div { flex: 1; background: rgba(255,255,255,.06); border: 1px solid rgba(217,169,58,.35); border-radius: 12px; padding: 7px 4px; font-size: 11.5px; font-weight: 800; text-align: center; color: var(--muted); line-height: 1.25; } .flow div b { display: block; font-size: 24px; margin-bottom: 2px; } .flow s { text-decoration: none; align-self: center; color: #d9a93a; font-weight: 900; }
   .flow.sm div b { font-size: 18px; }
+
+  /* в браузере Telegram (ссылка открыта не как мини-приложение) окно сворачивается свайпом вниз,
+     когда страница прокручена в самый верх. Держим её прокрученной на 40px — свайп уже не сворачивает */
+  html.sf { position: static; overflow-y: scroll; height: 100%; scrollbar-width: none; }
+  html.sf::-webkit-scrollbar { display: none; }
+  #mbox, .sheet, #lobby { overscroll-behavior: contain; }
+  html.sf body { position: relative; inset: auto; height: calc(100% + 80px); overflow: visible; }
 </style>
 </head>
 <body>
@@ -136,11 +143,23 @@
   <button class="gold" id="solo">Играть одному</button>
   <button class="gold" id="host">👥 Собрать банду (до 4)</button>
   <div class="code"><input id="codeIn" maxlength="6" placeholder="код комнаты"><button id="join">Войти</button></div>
-  <div class="age">18+ · все персонажи совершеннолетние · откровенных сцен нет — на их месте заглушки с ID<br><a href="v1/" style="color:#c9a8b8">старый прототип с тремя этапами</a> · версия 5</div>
+  <div class="age">18+ · все персонажи совершеннолетние · откровенных сцен нет — на их месте заглушки с ID<br><a href="v1/" style="color:#c9a8b8">старый прототип с тремя этапами</a> · версия 6</div>
 </div>
 <div id="lobby"></div>
 
-<script src="../shared/net.js?v=5"></script>
-<script type="module" src="main.js?v=5"></script>
+<script>
+(function () {
+  var t = window.Telegram && window.Telegram.WebApp;
+  var mini = t && t.initData && t.isVersionAtLeast && t.isVersionAtLeast("7.7"); // настоящее мини-приложение умеет само отключать свайп
+  if (mini || !("ontouchstart" in window)) return;
+  document.documentElement.classList.add("sf");
+  var keep = function () { if (window.scrollY < 20) window.scrollTo(0, 40); };
+  addEventListener("load", keep); addEventListener("resize", function () { setTimeout(keep, 50); });
+  addEventListener("scroll", keep, { passive: true }); addEventListener("touchstart", keep, { passive: true });
+  setTimeout(keep, 0); setInterval(keep, 500);
+})();
+</script>
+<script src="../shared/net.js?v=6"></script>
+<script type="module" src="main.js?v=6"></script>
 </body>
 </html>
